@@ -96,8 +96,11 @@ def test_render_manifest():
     assert "disk" not in svc and svc["numInstances"] == 1
     assert svc["healthCheckPath"] == "/health"
     assert svc["image"]["url"].endswith("/driftrev:latest")
-    assert "driftrev.api:asgi" in svc["dockerCommand"] and "${PORT" in svc["dockerCommand"]
+    # Render does not run dockerCommand through a shell: no quoting, no ${VAR}; the port must match PORT
+    cmd = svc["dockerCommand"]
+    assert cmd.split()[:2] == ["uvicorn", "driftrev.api:asgi"] and not any(c in cmd for c in "'\"$")
     env = {e["key"]: e.get("value") for e in svc["envVars"] if "value" in e}
+    assert cmd.split()[cmd.split().index("--port") + 1] == env.pop("PORT")
     assert env == {"DRIFTREV_DATA_DIR": "/data", "DRIFTREV_BUNDLE_SYNC": "true", "DRIFTREV_PUBLIC_READ": "true",
                    "DRIFTREV_READ_ONLY": "true", "DRIFTREV_ALLOW_ORDERS": "false", "DRIFTREV_WEB_DIR": "/app/web/dist"}
     secrets = {e["key"] for e in svc["envVars"] if e.get("sync") is False}
