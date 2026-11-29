@@ -67,3 +67,27 @@ def test_dashboard_explains_failed_sync(empty_art_dir, monkeypatch):
     assert not at.exception, at.exception
     assert any("401 Client Error" in e.value for e in at.error)
     assert not any("Run the pipeline" in i.value for i in at.info)
+
+
+def test_dashboard_sync_drops_stale_cache(art_dir, monkeypatch):
+    """Frames read before a sync (empty store) must not hide the newly synced files for the cache TTL."""
+    import streamlit as st
+
+    from driftrev import bundle
+
+    st.cache_resource.clear()
+    st.cache_data.clear()
+    real = (art_dir / "signals_latest.parquet").read_bytes()
+    (art_dir / "signals_latest.parquet").unlink()
+    at = AppTest.from_file(APP, default_timeout=60).run()  # no token yet: empty signals get cached
+    assert not at.exception, at.exception
+
+    def sync():
+        (art_dir / "signals_latest.parquet").write_bytes(real)
+        return [{"market": "us", "name": "driftrev-results-x", "files": 10}, {"market": "de", "skipped": True}]
+
+    monkeypatch.setenv("DRIFTREV_GITHUB_TOKEN", "github_pat_test_value")
+    monkeypatch.setattr(bundle, "sync_all", sync)
+    at = AppTest.from_file(APP, default_timeout=60).run()
+    assert not at.exception, at.exception
+    assert at.metric[2].label == "Signals" and at.metric[2].value != "0"

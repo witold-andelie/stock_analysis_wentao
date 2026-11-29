@@ -55,7 +55,11 @@ ON_CLOUD = Path(__file__).resolve().as_posix().startswith("/mount/src/")  # Stre
 @st.cache_resource(ttl=bundle._settings().bundle_refresh_hours * 3600, show_spinner="Fetching the newest daily results…")
 def _sync() -> list[dict]:
     """Hosted mode: newest Run Artifact per market, at most once per refresh period for all visitors."""
-    return bundle.sync_all()
+    reports = bundle.sync_all()
+    if any(r.get("files") for r in reports):
+        # new files on disk: drop frames cached before them (e.g. an empty read before the secret was set)
+        st.cache_data.clear()
+    return reports
 
 
 def _scope(market: str):
