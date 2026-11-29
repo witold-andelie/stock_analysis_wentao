@@ -96,6 +96,8 @@ def _empty(what: str) -> None:
         st.error(f"Fetching the {MARKET_LABELS.get(market, market)} results failed: {failed['error'][:200]}. "
                  "Check that the token covers this repository with Actions: read and has not expired, then use "
                  f"**Retry sync** in the sidebar. Meanwhile the results are on {RENDER_URL}.")
+    elif m:  # the run exists; this part of it is simply empty (e.g. a day without events)
+        st.info(f"No {what} in the latest run (data through {m.get('data_through', '?')}).")
     else:
         st.info(f"No {what} yet. Run the pipeline: `python -m driftrev.pipeline --mode update`.")
 
@@ -154,7 +156,11 @@ with t_over:
 
 with t_sig:
     sig = _frame(market, "signals")
-    if sig.empty:
+    if sig.empty and m:
+        st.info(f"No events on {m.get('data_through', 'the latest session')}: no earnings release, crash day or "
+                "breakout qualified, so there is nothing to rate. Recent events are on the Trades and Overview tabs "
+                f"and on {RENDER_URL}/{market}/signals.")
+    elif sig.empty:
         _empty("signals")
     else:
         tiers = st.multiselect("Tier", sorted(sig["tier"].dropna().unique()), default=[t for t in ("STRONG_BUY", "BUY") if t in set(sig["tier"])])

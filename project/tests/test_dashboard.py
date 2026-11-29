@@ -91,3 +91,17 @@ def test_dashboard_sync_drops_stale_cache(art_dir, monkeypatch):
     at = AppTest.from_file(APP, default_timeout=60).run()
     assert not at.exception, at.exception
     assert at.metric[2].label == "Signals" and at.metric[2].value != "0"
+
+
+def test_dashboard_signal_free_day_is_not_missing_data(art_dir):
+    """A run whose newest session has no events says so; it does not ask to run the pipeline."""
+    import streamlit as st
+
+    st.cache_data.clear()
+    (art_dir / "metrics.json").write_text(json.dumps({"data_through": "2026-11-27", "regime": {"state": "elevated"}}))
+    (art_dir / "signals_latest.parquet").unlink()
+    at = AppTest.from_file(APP, default_timeout=60).run()
+    assert not at.exception, at.exception
+    infos = [i.value for i in at.info]
+    assert any("No events on 2026-11-27" in v for v in infos)
+    assert not any("Run the pipeline" in v for v in infos)
