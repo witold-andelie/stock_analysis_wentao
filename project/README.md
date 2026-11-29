@@ -412,6 +412,8 @@ python -m driftrev.filing_text ingest --max-seconds 1800  # continue the resumab
   prefixes `/us/v1/...` and `/de/v1/...`, and `GET /v1/markets` lists them.
   - `DRIFTREV_PUBLIC_READ=true` makes the GET read routes public; `DRIFTREV_READ_ONLY=true` refuses pipeline
     runs, orders and the portfolio with 403.
+  - **Live: [driftrev.onrender.com](https://driftrev.onrender.com)** (US at `/us/signals`, Germany at `/de/signals`, API docs at `/docs`).
+    The free instance sleeps after 15 minutes idle; the first request wakes it in about a minute.
   - **Hosting on Render's free plan** ([`deploy/render/render.yaml`](deploy/render/render.yaml)): nothing is
     computed there. At startup and every 6 hours, `driftrev.bundle` downloads the newest daily Run Artifact of
     each market with a read-only GitHub token (Actions: read) and writes only the allow-listed artifact files.
@@ -543,7 +545,7 @@ project/
 | Bonus: broker API | `broker.py` (Alpaca paper, GTC brackets, order guard); `broker_ibkr.py` (IBKR paper by default, offline-tested only; §15) |
 | Bonus: monitoring | dashboard, GitHub Pages site, Telegram/webhook notifications, REST/MCP agent interface |
 | Bonus: containerization | Dockerfile + docker-compose (4 services), GHCR image |
-| Bonus: cloud deployment | GitHub Actions daily CD + Pages; Cloud Run / Fly / Render templates |
+| Bonus: cloud deployment | Live read-only web app + API on Render: [driftrev.onrender.com](https://driftrev.onrender.com) (§10); GitHub Actions daily CD + Pages; Cloud Run / Fly / Render templates |
 
 ## 15. Extension: German equities on Xetra
 

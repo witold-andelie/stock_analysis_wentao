@@ -16,6 +16,9 @@ After the first publish, make the GHCR package public (or give the platform a pu
 2. Render → New → **Blueprint** → this repository, Blueprint path `project/deploy/render/render.yaml`.
 3. Set the two secrets it asks for: `DRIFTREV_GITHUB_TOKEN` (the token above) and `DRIFTREV_API_TOKEN`
    (a long random string; the public site does not need it).
+   Render starts `dockerCommand` without a shell: keep it free of quotes and `${VAR}` (the port is fixed at
+   10000 with `PORT=10000`). A Blueprint created before a manifest change may keep the old command; set
+   **Settings → Docker Command** to `uvicorn driftrev.api:asgi --host 0.0.0.0 --port 10000` if it does.
 4. Open the service URL. The first request after an idle period wakes the instance (about a minute); the
    newest artifacts are then synced in the background (`/v1/markets` shows `status: ok` per market).
 

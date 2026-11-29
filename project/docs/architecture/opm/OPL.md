@@ -294,8 +294,9 @@ in **Run Artifacts** that expire, and in one rolling **Snapshot Release Asset**.
   and every few hours, which requires the latest unexpired **Run Artifact** of each market and the **GitHub Actions API**
   (read-only token, `actions:read`), and changes the **Hosted Artifact Store** of each market from *empty* to *current*.
   No data enters git or a public location: Run Artifacts stay behind the token. The image builds the web app in a
-  node stage. [OPS] ⬜ (Syncing Serving Bundle ✅, verified against the real artifacts on 2026-11-29; the Render
-  service itself needs the owner's token and is not deployed yet)
+  node stage. Render runs the start command without a shell, so the port is fixed (`--port 10000`, `PORT=10000`).
+  [OPS] ✅ (live at https://driftrev.onrender.com since 2026-11-29; both markets synced, data through 2026-11-27; pipeline runs,
+  orders and the portfolio answer 403)
 - **GitHub Scheduler** handles **Garbage-collecting GitHub** weekly (`cleanup.yml`). It requires
   **Retention Policy**, changes **Data Cache** and **Run Artifact** entries older than their retention to
   *expired* (deleted) but always keeps the newest cache of each prefix (`driftrev-data-`, `driftrev-de-data-`,
@@ -312,9 +313,9 @@ in **Run Artifacts** that expire, and in one rolling **Snapshot Release Asset**.
 - ✅ **R5 Cloud Deploying the API** (packaging) affects **Serving**: the image is published to GHCR and manifests
   for Cloud Run, Fly.io and Render exist (SD7, `project/deploy/`). The deploy itself is a manual **Operator** step;
   nothing is deployed by this repository.
-- ⬜ **R5.1 Hosting the Read-only Web App** affects **Serving**: React UI + public GET API for US and DE on a Render free
-  web service, data synced from Run Artifacts (SD5 **Browsing Results** ✅, SD7 **Syncing Serving Bundle** ✅; the
-  Render deploy is the remaining manual step).
+- ✅ **R5.1 Hosting the Read-only Web App** affects **Serving**: React UI + public GET API for US and DE on a Render free
+  web service, data synced from Run Artifacts (SD5 **Browsing Results** ✅, SD7 **Hosting Read-only Web App** ✅,
+  live at https://driftrev.onrender.com).
 - ⬜ **R6 Confirming Intraday Entry** feeds **Signalling** (guide Entry B with intraday bars).
 
 ### R7 · German equities on Deutsche Börse Xetra

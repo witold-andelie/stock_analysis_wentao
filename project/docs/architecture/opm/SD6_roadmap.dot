@@ -23,7 +23,7 @@ digraph SD6 {
   r3 [shape=ellipse, fillcolor="#d1f0d1", label="R3 Notifying ✓\n(implemented: SD5, driftrev.notify)"];
   r4 [shape=ellipse, fillcolor="#e6e6e6", label="R4 Classifying Filing Text ✓\n(implemented: SD2.1, driftrev.filing_text)"];
   r5 [shape=ellipse, fillcolor="#d1f0d1", label="R5 Cloud Deploying ✓ (image on GHCR + manifests;\nactual deploy is a manual step)"];
-  r51 [shape=ellipse, style="filled,dotted", fillcolor="#d1f0d1", label="R5.1 Hosting the Read-only Web App\n(implemented: React UI + public GET API,\nUS + DE, bundle sync; Render deploy pending)"];
+  r51 [shape=ellipse, fillcolor="#d1f0d1", label="R5.1 Hosting the Read-only Web App ✓\n(React UI + public GET API, US + DE,\nbundle sync; live on driftrev.onrender.com)"];
   r6 [shape=ellipse, style="filled,dotted", fillcolor="#f2f2f2", label="R6 Confirming Intraday Entry\n(guide Entry B: reclaim prior high /\nVWAP with intraday bars)"];
 
   r1 -> r1o; r1o -> acquiring [arrowhead=odot]; r1 -> universe [dir=both];
@@ -31,7 +31,7 @@ digraph SD6 {
   signalling -> r3 [style=dashed, label="[after publish]"]; book -> r3 [arrowhead=odot];
   r4 -> transforming [style=dashed];
   r5 -> serving [dir=both];
-  r51 -> serving [dir=both, style=dashed];
+  r51 -> serving [dir=both];
   r6 -> signalling [style=dashed];
 
   // R7 · German equities on Deutsche Börse Xetra (DAX + MDAX + SDAX). Order of delivery: R7.1 → R7.6.
