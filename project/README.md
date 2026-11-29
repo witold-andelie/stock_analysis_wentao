@@ -13,7 +13,7 @@ Three independent hosts show the same daily results, so one link still works if 
 | **Dashboard mirror** (Streamlit) | **<https://driftrev.streamlit.app>** | Streamlit Community Cloud: syncs the same daily results itself, independently of Render. Market switch in the sidebar |
 | **Static daily report** (GitHub Pages, also for agents) | **<https://witold-andelie.github.io/stock_analysis_wentao/>** · [Germany](https://witold-andelie.github.io/stock_analysis_wentao/de/) | Written by the daily run itself, never sleeps. Machine-readable: [`summary.md`](https://witold-andelie.github.io/stock_analysis_wentao/summary.md), [`signals.json`](https://witold-andelie.github.io/stock_analysis_wentao/signals.json), [`metrics.json`](https://witold-andelie.github.io/stock_analysis_wentao/metrics.json) (German files under `de/`) |
 
-Both hosts read the newest daily GitHub Actions run; nothing is computed or traded there. Research output, not investment advice.
+All three show the newest daily GitHub Actions run; nothing is computed or traded on the hosts. Research output, not investment advice.
 
 [![Overview of the web app: both markets, models and the honest verdict](docs/screenshots/overview.png)](https://driftrev.onrender.com)
 
