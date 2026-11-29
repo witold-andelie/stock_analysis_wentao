@@ -68,7 +68,7 @@
 <!-- p_browse -->
 <g id="node32" class="node">
 <title>p_browse</title>
-<ellipse fill="#f2f2f2" stroke="black" stroke-dasharray="1,5" cx="2623.29" cy="-428" rx="105.18" ry="29.52"/>
+<ellipse fill="#d1f0d1" stroke="black" cx="2623.29" cy="-428" rx="105.18" ry="29.52"/>
 <text xml:space="preserve" text-anchor="middle" x="2623.29" y="-435.38" font-family="Helvetica,sans-Serif" font-size="10.00">Browsing Results</text>
 <text xml:space="preserve" text-anchor="middle" x="2623.29" y="-424.12" font-family="Helvetica,sans-Serif" font-size="10.00">(signals, ticker, track record,</text>
 <text xml:space="preserve" text-anchor="middle" x="2623.29" y="-412.88" font-family="Helvetica,sans-Serif" font-size="10.00">model, research, regime, runs)</text>
@@ -493,7 +493,7 @@
 <!-- webapp -->
 <g id="node29" class="node">
 <title>webapp</title>
-<polygon fill="#f2f2f2" stroke="black" stroke-dasharray="1,5" points="2335.2,-519.88 2198.45,-519.88 2198.45,-478.12 2335.2,-478.12 2335.2,-519.88"/>
+<polygon fill="#d1f0d1" stroke="black" points="2335.2,-519.88 2198.45,-519.88 2198.45,-478.12 2335.2,-478.12 2335.2,-519.88"/>
 <text xml:space="preserve" text-anchor="middle" x="2266.82" y="-506.38" font-family="Helvetica,sans-Serif" font-size="10.00">Web App</text>
 <text xml:space="preserve" text-anchor="middle" x="2266.82" y="-495.12" font-family="Helvetica,sans-Serif" font-size="10.00">(React + Vite, project/web/,</text>
 <text xml:space="preserve" text-anchor="middle" x="2266.82" y="-483.88" font-family="Helvetica,sans-Serif" font-size="10.00">served by the API at /)</text>
@@ -507,7 +507,7 @@
 <!-- scope -->
 <g id="node30" class="node">
 <title>scope</title>
-<polygon fill="#f2f2f2" stroke="black" stroke-dasharray="1,5" points="2329.57,-448.88 2204.07,-448.88 2204.07,-407.12 2329.57,-407.12 2329.57,-448.88"/>
+<polygon fill="#d1f0d1" stroke="black" points="2329.57,-448.88 2204.07,-448.88 2204.07,-407.12 2329.57,-407.12 2329.57,-448.88"/>
 <text xml:space="preserve" text-anchor="middle" x="2266.82" y="-435.38" font-family="Helvetica,sans-Serif" font-size="10.00">Market Scope</text>
 <text xml:space="preserve" text-anchor="middle" x="2266.82" y="-424.12" font-family="Helvetica,sans-Serif" font-size="10.00">(/v1 = US, /de/v1 = DE:</text>
 <text xml:space="preserve" text-anchor="middle" x="2266.82" y="-412.88" font-family="Helvetica,sans-Serif" font-size="10.00">per&#45;market Artifact Store)</text>
@@ -521,7 +521,7 @@
 <!-- rdonly -->
 <g id="node31" class="node">
 <title>rdonly</title>
-<polygon fill="#f2f2f2" stroke="black" stroke-dasharray="1,5" points="821.25,-178.88 590.75,-178.88 590.75,-137.12 821.25,-137.12 821.25,-178.88"/>
+<polygon fill="#d1f0d1" stroke="black" points="821.25,-178.88 590.75,-178.88 590.75,-137.12 821.25,-137.12 821.25,-178.88"/>
 <text xml:space="preserve" text-anchor="middle" x="706" y="-165.38" font-family="Helvetica,sans-Serif" font-size="10.00">Read&#45;only Mode</text>
 <text xml:space="preserve" text-anchor="middle" x="706" y="-154.12" font-family="Helvetica,sans-Serif" font-size="10.00">(DRIFTREV_PUBLIC_READ: GET reads public;</text>
 <text xml:space="preserve" text-anchor="middle" x="706" y="-142.88" font-family="Helvetica,sans-Serif" font-size="10.00">DRIFTREV_READ_ONLY: run/orders refused)</text>
@@ -529,14 +529,14 @@
 <!-- rdonly&#45;&gt;p_auth -->
 <g id="edge42" class="edge">
 <title>rdonly&#45;&gt;p_auth</title>
-<path fill="none" stroke="black" stroke-dasharray="1,5" d="M791.2,-179.31C843.86,-192.63 911.16,-209.66 962.33,-222.61"/>
+<path fill="none" stroke="black" d="M791.2,-179.31C843.86,-192.63 911.16,-209.66 962.33,-222.61"/>
 <ellipse fill="none" stroke="black" cx="966.68" cy="-223.71" rx="4" ry="4"/>
 <text xml:space="preserve" text-anchor="middle" x="888.62" y="-213.63" font-family="Helvetica,sans-Serif" font-size="9.00">[GET, public read]</text>
 </g>
 <!-- rdonly&#45;&gt;p_run -->
 <g id="edge43" class="edge">
 <title>rdonly&#45;&gt;p_run</title>
-<path fill="none" stroke="black" stroke-dasharray="1,5" d="M821.56,-157.03C1053.38,-155.06 1574.27,-150.64 1789.34,-148.81"/>
+<path fill="none" stroke="black" d="M821.56,-157.03C1053.38,-155.06 1574.27,-150.64 1789.34,-148.81"/>
 <ellipse fill="none" stroke="black" cx="1793.6" cy="-148.78" rx="4" ry="4"/>
 <text xml:space="preserve" text-anchor="middle" x="1245.56" y="-155.12" font-family="Helvetica,sans-Serif" font-size="9.00">[read&#45;only: refused]</text>
 </g>

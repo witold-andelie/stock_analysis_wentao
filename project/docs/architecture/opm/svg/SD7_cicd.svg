@@ -325,7 +325,7 @@
 <!-- p_bundle -->
 <g id="node34" class="node">
 <title>p_bundle</title>
-<ellipse fill="#f2f2f2" stroke="black" stroke-dasharray="1,5" cx="3070.68" cy="-378" rx="108.89" ry="29.52"/>
+<ellipse fill="#d1f0d1" stroke="black" cx="3070.68" cy="-378" rx="108.89" ry="29.52"/>
 <text xml:space="preserve" text-anchor="middle" x="3070.68" y="-385.38" font-family="Helvetica,sans-Serif" font-size="10.00">Syncing Serving Bundle</text>
 <text xml:space="preserve" text-anchor="middle" x="3070.68" y="-374.12" font-family="Helvetica,sans-Serif" font-size="10.00">(driftrev.bundle: latest unexpired</text>
 <text xml:space="preserve" text-anchor="middle" x="3070.68" y="-362.88" font-family="Helvetica,sans-Serif" font-size="10.00">Run Artifact per market)</text>
@@ -579,7 +579,7 @@
 <!-- hosted -->
 <g id="node33" class="node">
 <title>hosted</title>
-<polygon fill="#f2f2f2" stroke="black" stroke-dasharray="1,5" points="3427.82,-396 3308.32,-396 3308.32,-360 3427.82,-360 3427.82,-396"/>
+<polygon fill="#d1f0d1" stroke="black" points="3427.82,-396 3308.32,-396 3308.32,-360 3427.82,-360 3427.82,-396"/>
 <text xml:space="preserve" text-anchor="middle" x="3368.07" y="-379.75" font-family="Helvetica,sans-Serif" font-size="10.00">Hosted Artifact Store</text>
 <text xml:space="preserve" text-anchor="middle" x="3368.07" y="-368.5" font-family="Helvetica,sans-Serif" font-size="10.00">(per market, ephemeral)</text>
 </g>

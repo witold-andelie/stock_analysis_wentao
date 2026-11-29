@@ -91,11 +91,11 @@ digraph SD7 {
   cloud -> p_dep [arrowhead=odot]; vol -> p_dep [arrowhead=odot]; secret -> p_dep [arrowhead=odot, label="(API token etc.)"];
   p_dep -> apisvc [dir=both, label="not deployed → serving"];
 
-  // R5.1 · free read-only hosting (PLANNED)
+  // R5.1 · free read-only hosting (bundle sync implemented; Render deploy pending, dotted)
   render  [shape=box, style="filled,dashed", fillcolor="#ffffff", label="Render free web service\n(runtime: image, no disk,\nsleeps after 15 min idle)"];
   ghapi   [shape=box, style="filled,dashed", fillcolor="#ffffff", label="GitHub Actions API\n(read-only token: actions:read)"];
-  hosted  [shape=box, style="filled,dotted", fillcolor="#f2f2f2", label="Hosted Artifact Store\n(per market, ephemeral)"];
-  p_bundle [shape=ellipse, style="filled,dotted", fillcolor="#f2f2f2", label="Syncing Serving Bundle\n(driftrev.bundle: latest unexpired\nRun Artifact per market)"];
+  hosted  [shape=box, style=filled, fillcolor="#d1f0d1", label="Hosted Artifact Store\n(per market, ephemeral)"];
+  p_bundle [shape=ellipse, style=filled, fillcolor="#d1f0d1", label="Syncing Serving Bundle\n(driftrev.bundle: latest unexpired\nRun Artifact per market)"];
   p_free  [shape=ellipse, style="filled,dotted", fillcolor="#f2f2f2", label="Hosting Read-only Web App\n(deploy/render/render.yaml)"];
   runart -> p_bundle [arrowhead=odot, label="[unexpired]"]; ghapi -> p_bundle [arrowhead=odot];
   p_bundle -> hosted [dir=both, label="empty → current"];

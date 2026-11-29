@@ -358,7 +358,7 @@ python -m driftrev.filing_text ingest --max-seconds 1800  # continue the resumab
 
 | Workflow | Trigger | What it does |
 |---|---|---|
-| `ci.yml` | push / PR on `project/**` | ruff lint, pytest (253 tests: API, core invariants, audit, retention, CI contract, dashboard render), every OPM diagram renders and has an OPL section, notebooks valid, `docker compose config`, `docker build` + import check |
+| `ci.yml` | push / PR on `project/**` | ruff lint, pytest (266 tests: API, core invariants, audit, retention, CI contract, dashboard render), every OPM diagram renders and has an OPL section, notebooks valid, web app vitest + production build, `docker compose config`, `docker build` + import check |
 | `daily.yml` | 22:30 ET Mon–Fri; Sunday retrain; manual | restore the warehouse from the Actions cache → `pipeline --mode update` → job summary, **GitHub Pages results site** (`index.html` with an SVG equity chart, `signals.json`, `metrics.json`), run artifact (30-day expiry), save cache, optional Telegram/webhook push; Sunday: snapshot Release asset |
 | `image.yml` | push on `project/**`; manual | build and push `ghcr.io/<owner>/driftrev` (`latest`, `sha-*`), then pull and check `/health` |
 | `cleanup.yml` | weekly; manual (dry-run) | delete Actions caches > 3 days (keeping the newest), artifacts and workflow runs > 30 days, and old snapshot assets |
@@ -404,7 +404,18 @@ python -m driftrev.filing_text ingest --max-seconds 1800  # continue the resumab
   survivorship), the rolling-window guide, and pipeline runs. It is rendered headlessly in the tests.
 * **Containers:** `docker compose up -d` starts `api` (:8000), `mcp` (:8001), `dashboard` (:8501) and
   `scheduler` on a shared `/data` volume. Deployment templates for Cloud Run, Fly.io and Render are in
-  [`deploy/`](deploy/README.md); they are not deployed.
+  [`deploy/`](deploy/README.md).
+* **Read-only web app (R5.1)** (`web/`, React + Vite, design language of the TradePulse web app): overview,
+  signals, ticker detail with candles and bracket levels, track record with equity curves, model, research,
+  market regime and pipeline runs, for the US and Germany side by side. The API serves it at `/`
+  (`uvicorn driftrev.api:asgi` with `DRIFTREV_WEB_DIR`); one process serves both markets through the
+  prefixes `/us/v1/...` and `/de/v1/...`, and `GET /v1/markets` lists them.
+  - `DRIFTREV_PUBLIC_READ=true` makes the GET read routes public; `DRIFTREV_READ_ONLY=true` refuses pipeline
+    runs, orders and the portfolio with 403.
+  - **Hosting on Render's free plan** ([`deploy/render/render.yaml`](deploy/render/render.yaml)): nothing is
+    computed there. At startup and every 6 hours, `driftrev.bundle` downloads the newest daily Run Artifact of
+    each market with a read-only GitHub token (Actions: read) and writes only the allow-listed artifact files.
+    No data enters git or a public location.
 
 ## 11. How to reproduce
 
@@ -426,7 +437,7 @@ python -m driftrev.pipeline --mode update --retrain --tune
 DRIFTREV_SNAPSHOT_URL=https://github.com/witold-andelie/stock_analysis_wentao/releases/download/data-snapshot/driftrev_snapshot.zip \
   python -m driftrev.pipeline --mode file --retrain
 
-python -m pytest tests -q && ruff check .                   # 253 tests, lint
+python -m pytest tests -q && ruff check .                   # 266 tests, lint
 jupyter notebook notebooks/                                 # 00 … 06, executed with outputs (06 needs data/de)
 
 # Docker: api :8000, mcp :8001, dashboard :8501, scheduler. Set DRIFTREV_API_TOKEN in .env first.
@@ -462,11 +473,11 @@ project/
                   indicators · rolling_window · features · dataset · research                                          (transformation)
                   models · walkforward · simulate · analysis                                                           (research)
                   signals · pipeline · artifacts · report · housekeeping · notify                                      (signalling + ops)
-                  api · service · security · mcp_server · agent_tools · broker · scheduler                             (serving / execution)
+                  api · service · security · mcp_server · agent_tools · broker · scheduler · bundle                    (serving / execution)
   notebooks/      00 end-to-end · 01 data & EDA · 02 modeling · 03 simulation & analysis · 04 rolling-window guide · 05 research improvements · 06 German extension
-  dashboard/  agent/  deploy/  docs/architecture/opm/  docs/REPRODUCIBILITY_AUDIT.md  scripts/  tests/ (236)
+  web/ (React read-only app)  dashboard/  agent/  deploy/  docs/architecture/opm/  docs/REPRODUCIBILITY_AUDIT.md  scripts/  tests/ (266)
   Dockerfile · docker-compose.yml · requirements{,-runtime,-dev}.txt · ruff.toml · .env.example
-../.github/workflows/   ci.yml · daily.yml · image.yml · cleanup.yml
+../.github/workflows/   ci.yml · daily.yml · daily_de.yml · image.yml · cleanup.yml
 ```
 
 | Extension module | What it does |
@@ -528,7 +539,7 @@ project/
 | Cron re-run for the latest data | `run_daily.sh`, `crontab.example`, scheduler container, `daily.yml`; market-aware scheduler for Germany, no German daily CD job yet (§15) |
 | Two regimes (file vs download) | US: `--mode file` / `--mode update`; DE: `--mode warehouse` / `--mode update`, no `file` mode (§15) |
 | Incremental loading with storage outside GitHub | DuckDB warehouse, Actions cache, Release snapshot; separate German data directory (§15) |
-| Bonus: code design | OPM model, module boundaries, shared multi-market pipeline, 253 tests, ruff, CI, independent audit |
+| Bonus: code design | OPM model, module boundaries, shared multi-market pipeline, 266 tests, ruff, CI, independent audit |
 | Bonus: broker API | `broker.py` (Alpaca paper, GTC brackets, order guard); `broker_ibkr.py` (IBKR paper by default, offline-tested only; §15) |
 | Bonus: monitoring | dashboard, GitHub Pages site, Telegram/webhook notifications, REST/MCP agent interface |
 | Bonus: containerization | Dockerfile + docker-compose (4 services), GHCR image |

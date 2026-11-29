@@ -103,6 +103,24 @@ def test_public_read_and_read_only(two_markets, monkeypatch):
     assert c.get("/v1/regime").status_code == 200
 
 
+def test_empty_signal_day_is_not_missing_data(two_markets, monkeypatch):
+    monkeypatch.setenv("DRIFTREV_ALLOW_NO_AUTH", "true")
+    sig = pd.read_parquet(two_markets["de"] / "signals_latest.parquet")
+    sig.iloc[0:0].to_parquet(two_markets["de"] / "signals_latest.parquet", index=False)
+    j = TestClient(api.app).get("/de/v1/signals/latest").json()
+    assert j["count"] == 0 and j["data_through"] == "2026-11-26" and "No pipeline artifacts" not in j["summary"]
+    assert j["regime_detail"]["state"] == "NORMAL"
+
+
+def test_feature_importance_top_n_per_model(two_markets, monkeypatch):
+    monkeypatch.setenv("DRIFTREV_ALLOW_NO_AUTH", "true")
+    pd.DataFrame({"model": ["tree"] * 3 + ["lgbm"] * 3, "feature": ["a", "b", "c", "a", "d", "e"],
+                  "importance": [0.9, 0.5, 0.1, 300.0, 200.0, 100.0]}).to_parquet(
+        two_markets["us"] / "feature_importance.parquet", index=False)
+    fi = TestClient(api.app).get("/v1/model?top_n=2").json()["feature_importance"]
+    assert [(f["model"], f["feature"]) for f in fi] == [("lgbm", "a"), ("lgbm", "d"), ("tree", "a"), ("tree", "b")]
+
+
 # ---------------------------------------------------------------- web app
 def test_web_static_and_spa_fallback(two_markets, tmp_path, monkeypatch):
     monkeypatch.setenv("DRIFTREV_ALLOW_NO_AUTH", "true")

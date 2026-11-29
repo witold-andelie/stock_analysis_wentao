@@ -10,3 +10,5 @@ tests/
 docs/
 deploy/
 *.docx
+web/node_modules/
+web/dist/

@@ -169,7 +169,10 @@ def test_cleanup_covers_all_cache_prefixes_and_keeps_newest():
 
 
 def test_pages_dir_ignored():
-    assert "pages/" in (PROJECT / ".gitignore").read_text().split()
+    # anchored to the project root: the Pages output stays out of git, the web app's src/pages is tracked
+    lines = (PROJECT / ".gitignore").read_text().split()
+    assert "/pages/" in lines and "pages/" not in lines
+    assert (PROJECT / "web" / "src" / "pages" / "Signals.jsx").exists()
 
 
 @pytest.mark.parametrize("name", ["daily.yml", "daily_de.yml"])

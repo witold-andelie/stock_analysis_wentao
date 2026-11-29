@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
 
@@ -31,6 +32,25 @@ def test_runtime_requirements_subset_of_full_pins():
 
 def test_dockerfile_uses_runtime_requirements():
     assert "requirements-runtime.txt" in (ROOT / "Dockerfile").read_text()
+
+
+def test_dockerfile_builds_web_app():
+    """R5.1: a node stage builds web/dist; the runtime image carries only the built files."""
+    text = (ROOT / "Dockerfile").read_text()
+    assert "AS web" in text and "npm ci" in text and "npm run build" in text
+    assert "COPY --from=web /web/dist ./web/dist" in text
+    ignored = (ROOT / ".dockerignore").read_text().splitlines()
+    assert "web/node_modules/" in ignored and "web/dist/" in ignored
+    pkg = json.loads((ROOT / "web" / "package.json").read_text())
+    assert {"build", "test"} <= set(pkg["scripts"]) and (ROOT / "web" / "package-lock.json").exists()
+    assert all(re.fullmatch(r"\d+\.\d+\.\d+", v) for v in {**pkg["dependencies"], **pkg["devDependencies"]}.values())
+
+
+def test_ci_builds_and_tests_web_app():
+    wf = yaml.safe_load((WORKFLOWS / "ci.yml").read_text())
+    steps = " ".join(str(s.get("run", "")) for s in wf["jobs"]["web"]["steps"])
+    assert "npm ci" in steps and "npm test" in steps and "npm run build" in steps
+    assert wf["jobs"]["web"]["defaults"]["run"]["working-directory"] == "project/web"
 
 
 def test_image_workflow():

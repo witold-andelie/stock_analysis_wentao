@@ -8,7 +8,19 @@ After the first publish, make the GHCR package public (or give the platform a pu
 |---|---|---|---|
 | Google Cloud Run | `cloudrun/service.yaml`, `cloudrun/deploy.sh` | GCS bucket via GCS FUSE volume | Cloud Run Job + Cloud Scheduler (22:30 ET Mon-Fri) |
 | Fly.io | `fly/fly.toml` | Fly volume `driftrev_data` | `driftrev.scheduler` beside the API |
-| Render | `render/render.yaml` | Render persistent disk (paid plan) | `driftrev.scheduler` beside the API |
+| Render (free, read-only, R5.1) | `render/render.yaml` | none: the container re-syncs the newest Run Artifacts at startup and every 6 h | none on Render: GitHub Actions computes daily |
+
+## Render free plan: read-only web app + API (R5.1)
+1. Create a **fine-grained personal access token**: repository access *only this repository*, permission
+   **Actions: read** (nothing else). It lets the service download the daily Run Artifacts, which stay private.
+2. Render → New → **Blueprint** → this repository, Blueprint path `project/deploy/render/render.yaml`.
+3. Set the two secrets it asks for: `DRIFTREV_GITHUB_TOKEN` (the token above) and `DRIFTREV_API_TOKEN`
+   (a long random string; the public site does not need it).
+4. Open the service URL. The first request after an idle period wakes the instance (about a minute); the
+   newest artifacts are then synced in the background (`/v1/markets` shows `status: ok` per market).
+
+What is public there: the web app and the GET read routes (signals, events, ticker detail with ~60 daily bars,
+backtests, model, research, regime, run log). Pipeline runs, orders and the portfolio answer 403.
 
 ## Required configuration
 - `DRIFTREV_API_TOKEN` (required, long random string; without it the API answers 503)

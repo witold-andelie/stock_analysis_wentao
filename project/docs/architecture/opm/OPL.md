@@ -251,8 +251,10 @@ allows a single writer process.
   `project/web/`, design language of the TradePulse web app, built into the image and served by the API at `/`), the
   **REST API** and the **Artifact Store** of the selected **Market Scope** (`/v1/...` = US, `/de/v1/...` = DE; one process
   serves both markets). **Read-only Mode**: `DRIFTREV_PUBLIC_READ=true` lets GET read routes skip **Authenticating**;
-  `DRIFTREV_READ_ONLY=true` makes **Running Pipeline** and the order routes refuse with 403. [SRV] ⬜ (Market Scope,
-  `GET /v1/markets` and Read-only Mode ✅ in `driftrev.api` / `driftrev.artifacts`, `tests/test_hosting.py`; Web App ⬜)
+  `DRIFTREV_READ_ONLY=true` makes **Running Pipeline** and the order routes refuse with 403. Pages: overview, signals,
+  ticker detail, track record, model, research, market regime, pipeline runs; each chart has a text summary and its
+  values as a table. [SRV] ✅ (`driftrev.api`, `driftrev.artifacts`, `project/web/`; `tests/test_hosting.py`,
+  `tests/test_deploy.py`, vitest in CI)
 
 ## SD7 · CI/CD and Housekeeping (`SD7_cicd.dot`)
 
@@ -291,8 +293,9 @@ in **Run Artifacts** that expire, and in one rolling **Snapshot Release Asset**.
   runs the published **Container Image** with no disk. It invokes **Syncing Serving Bundle** (`driftrev.bundle`) at startup
   and every few hours, which requires the latest unexpired **Run Artifact** of each market and the **GitHub Actions API**
   (read-only token, `actions:read`), and changes the **Hosted Artifact Store** of each market from *empty* to *current*.
-  No data enters git or a public location: Run Artifacts stay behind the token. [OPS] ⬜ (Syncing Serving Bundle ✅,
-  verified against the real artifacts on 2026-11-29; the Render service itself is not deployed yet)
+  No data enters git or a public location: Run Artifacts stay behind the token. The image builds the web app in a
+  node stage. [OPS] ⬜ (Syncing Serving Bundle ✅, verified against the real artifacts on 2026-11-29; the Render
+  service itself needs the owner's token and is not deployed yet)
 - **GitHub Scheduler** handles **Garbage-collecting GitHub** weekly (`cleanup.yml`). It requires
   **Retention Policy**, changes **Data Cache** and **Run Artifact** entries older than their retention to
   *expired* (deleted) but always keeps the newest cache of each prefix (`driftrev-data-`, `driftrev-de-data-`,
@@ -310,7 +313,8 @@ in **Run Artifacts** that expire, and in one rolling **Snapshot Release Asset**.
   for Cloud Run, Fly.io and Render exist (SD7, `project/deploy/`). The deploy itself is a manual **Operator** step;
   nothing is deployed by this repository.
 - ⬜ **R5.1 Hosting the Read-only Web App** affects **Serving**: React UI + public GET API for US and DE on a Render free
-  web service, data synced from Run Artifacts (SD5 **Browsing Results**, SD7 **Syncing Serving Bundle**).
+  web service, data synced from Run Artifacts (SD5 **Browsing Results** ✅, SD7 **Syncing Serving Bundle** ✅; the
+  Render deploy is the remaining manual step).
 - ⬜ **R6 Confirming Intraday Entry** feeds **Signalling** (guide Entry B with intraday bars).
 
 ### R7 · German equities on Deutsche Börse Xetra

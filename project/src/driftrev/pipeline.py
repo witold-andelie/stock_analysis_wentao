@@ -385,7 +385,8 @@ def guide_analysis(test: pd.DataFrame, ml: pd.DataFrame, panel: pd.DataFrame, st
                         else "release does NOT add value -> discard the rollover factor (guide Section 9 rule)")
                        + " | " + "; ".join(reasons),
             "evidence": evidence,
-            "arm_d": "not applicable: US exchanges have no cumulative-deviation threshold (LULD is a 5-minute band)",
+            "arm_d": ("not applicable: neither venue has a cumulative-deviation threshold (NYSE/Nasdaq LULD is a "
+                      "5-minute band; Xetra volatility interruptions are per-trade price ranges)"),
             "arms_sharpe": {k: by.get(k, {}).get("sharpe") for k in ("guide_armA_momentum_breakout",
                                                                        "guide_armB_plus_consolidation",
                                                                        "guide_armC_plus_window_release")}}

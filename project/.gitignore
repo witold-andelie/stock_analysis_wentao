@@ -1,7 +1,9 @@
 data/
-pages/
+/pages/
 .venv/
 .env
 __pycache__/
 *.pyc
 .ipynb_checkpoints/
+web/node_modules/
+web/dist/

@@ -69,13 +69,13 @@ digraph SD5 {
   p_notify -> chat [label="message"];
   arts -> p_close [arrowhead=odot]; alpaca -> p_close [arrowhead=odot]; guard -> p_close [arrowhead=odot, style=bold];
 
-  // R5.1 · hosted read-only web app (PLANNED)
-  webapp  [shape=box, style="filled,dotted", fillcolor="#f2f2f2", label="Web App\n(React + Vite, project/web/,\nserved by the API at /)"];
-  scope   [shape=box, style="filled,dotted", fillcolor="#f2f2f2", label="Market Scope\n(/v1 = US, /de/v1 = DE:\nper-market Artifact Store)"];
-  rdonly  [shape=box, style="filled,dotted", fillcolor="#f2f2f2", label="Read-only Mode\n(DRIFTREV_PUBLIC_READ: GET reads public;\nDRIFTREV_READ_ONLY: run/orders refused)"];
-  p_browse [shape=ellipse, style="filled,dotted", fillcolor="#f2f2f2", label="Browsing Results\n(signals, ticker, track record,\nmodel, research, regime, runs)"];
+  // R5.1 · hosted read-only web app (implemented; the Render deploy itself is SD7)
+  webapp  [shape=box, style=filled, fillcolor="#d1f0d1", label="Web App\n(React + Vite, project/web/,\nserved by the API at /)"];
+  scope   [shape=box, style=filled, fillcolor="#d1f0d1", label="Market Scope\n(/v1 = US, /de/v1 = DE:\nper-market Artifact Store)"];
+  rdonly  [shape=box, style=filled, fillcolor="#d1f0d1", label="Read-only Mode\n(DRIFTREV_PUBLIC_READ: GET reads public;\nDRIFTREV_READ_ONLY: run/orders refused)"];
+  p_browse [shape=ellipse, style=filled, fillcolor="#d1f0d1", label="Browsing Results\n(signals, ticker, track record,\nmodel, research, regime, runs)"];
   human -> p_browse [arrowhead=dot]; webapp -> p_browse [arrowhead=odot]; rest -> p_browse [arrowhead=odot];
   scope -> p_browse [arrowhead=odot]; arts -> p_browse [arrowhead=odot];
-  rdonly -> p_auth [arrowhead=odot, style=dotted, label="[GET, public read]"];
-  rdonly -> p_run [arrowhead=odot, style=dotted, label="[read-only: refused]"];
+  rdonly -> p_auth [arrowhead=odot, label="[GET, public read]"];
+  rdonly -> p_run [arrowhead=odot, label="[read-only: refused]"];
 }

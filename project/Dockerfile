@@ -1,3 +1,11 @@
+# Stage 1 (R5.1): build the read-only web app (React + Vite) into web/dist.
+FROM node:22-alpine AS web
+WORKDIR /web
+COPY web/package.json web/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY web/ ./
+RUN npm run build
+
 FROM python:3.11-slim
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PYTHONPATH=/app/src DRIFTREV_DATA_DIR=/data
 WORKDIR /app
@@ -9,6 +17,8 @@ COPY src ./src
 COPY dashboard ./dashboard
 COPY agent ./agent
 COPY scripts ./scripts
+# served by `uvicorn driftrev.api:asgi` when DRIFTREV_WEB_DIR=/app/web/dist (Render template)
+COPY --from=web /web/dist ./web/dist
 # non-root user owns the data volume mount point
 RUN useradd -m app && mkdir /data && chown app /data
 USER app

@@ -50,6 +50,26 @@ jobs:
       - name: Notebooks are valid JSON
         run: python -c "import nbformat,glob; [nbformat.validate(nbformat.read(p, as_version=4)) for p in glob.glob('notebooks/*.ipynb')]; print('ok')"
 
+  web:
+    name: web app (R5.1)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: project/web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: project/web/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - name: Unit tests (vitest)
+        run: npm test
+      - name: Production build
+        run: npm run build
+
   docker:
     name: container build
     runs-on: ubuntu-latest
@@ -62,3 +82,4 @@ jobs:
         run: |
           docker build -t driftrev:ci .
           docker run --rm driftrev:ci python -c "import driftrev.pipeline, driftrev.api, driftrev.mcp_server, lightgbm, xgboost; print('image ok')"
+          docker run --rm -e DRIFTREV_WEB_DIR=/app/web/dist driftrev:ci python -c "from driftrev import api; assert api.asgi is not api.app; print('web app ok')"

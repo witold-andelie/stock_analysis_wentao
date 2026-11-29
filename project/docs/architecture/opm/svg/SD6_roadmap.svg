@@ -182,17 +182,17 @@
 <!-- r51 -->
 <g id="node15" class="node">
 <title>r51</title>
-<ellipse fill="#f2f2f2" stroke="black" stroke-dasharray="1,5" cx="640.24" cy="-103.63" rx="140.18" ry="29.52"/>
+<ellipse fill="#d1f0d1" stroke="black" stroke-dasharray="1,5" cx="640.24" cy="-103.63" rx="158.22" ry="29.52"/>
 <text xml:space="preserve" text-anchor="middle" x="640.24" y="-111" font-family="Helvetica,sans-Serif" font-size="10.00">R5.1 Hosting the Read&#45;only Web App</text>
-<text xml:space="preserve" text-anchor="middle" x="640.24" y="-99.75" font-family="Helvetica,sans-Serif" font-size="10.00">(Render free: React UI + public GET API,</text>
-<text xml:space="preserve" text-anchor="middle" x="640.24" y="-88.5" font-family="Helvetica,sans-Serif" font-size="10.00">US + DE, data from Run Artifacts)</text>
+<text xml:space="preserve" text-anchor="middle" x="640.24" y="-99.75" font-family="Helvetica,sans-Serif" font-size="10.00">(implemented: React UI + public GET API,</text>
+<text xml:space="preserve" text-anchor="middle" x="640.24" y="-88.5" font-family="Helvetica,sans-Serif" font-size="10.00">US + DE, bundle sync; Render deploy pending)</text>
 </g>
 <!-- r51&#45;&gt;serving -->
 <g id="edge10" class="edge">
 <title>r51&#45;&gt;serving</title>
-<path fill="none" stroke="black" stroke-dasharray="5,2" d="M792.1,-103.63C841.86,-103.63 894.16,-103.63 932.3,-103.63"/>
-<polygon fill="black" stroke="black" points="792.32,-100.13 782.32,-103.63 792.32,-107.13 792.32,-100.13"/>
-<polygon fill="black" stroke="black" points="932.14,-107.13 942.14,-103.63 932.14,-100.13 932.14,-107.13"/>
+<path fill="none" stroke="black" stroke-dasharray="5,2" d="M810.41,-103.63C854.34,-103.63 898.65,-103.63 932.11,-103.63"/>
+<polygon fill="black" stroke="black" points="810.47,-100.13 800.47,-103.63 810.47,-107.13 810.47,-100.13"/>
+<polygon fill="black" stroke="black" points="931.96,-107.13 941.96,-103.63 931.96,-100.13 931.96,-107.13"/>
 </g>
 <!-- r6 -->
 <g id="node16" class="node">

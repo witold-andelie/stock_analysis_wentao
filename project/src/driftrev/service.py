@@ -113,9 +113,11 @@ def latest_signals(min_prob: float | None = None, tier: str | None = None,
     metrics = artifacts.load_metrics()
     sig = artifacts.load_frame("signals")
     regime = _regime_state(metrics, sig)
-    if sig.empty:
-        return {"data_through": metrics.get("data_through"), "regime": regime, "count": 0,
-                "signals": [], "summary": "No signals available. " + NO_DATA_MSG}
+    if sig.empty:  # artifacts present but no event on the newest session is a normal day, not missing data
+        summary = (_signal_summary(sig, regime, metrics.get("data_through")) if metrics
+                   else "No signals available. " + NO_DATA_MSG)
+        return {"data_through": metrics.get("data_through"), "regime": regime, "regime_detail": metrics.get("regime"),
+                "count": 0, "signals": [], "summary": summary}
     sig = _clean(sig)
     if "date" in sig:  # newest events only
         sig = sig[sig["date"] == sig["date"].max()] if sig["date"].notna().any() else sig
@@ -215,8 +217,9 @@ def backtest_equity(strategy: str | None = None, weekly: bool = True) -> dict[st
 def model_info(top_n: int = 15, dimension: str | None = None) -> dict[str, Any]:
     m = artifacts.load_metrics()
     imp = artifacts.load_frame("importance")
-    if not imp.empty:
-        imp = imp.sort_values("importance", ascending=False).head(max(1, int(top_n)))
+    if not imp.empty:  # top_n per fitted model: an ensemble's members have importances on different scales
+        imp = imp.sort_values("importance", ascending=False)
+        imp = imp.groupby("model", sort=False).head(max(1, int(top_n))) if "model" in imp else imp.head(max(1, int(top_n)))
     br = artifacts.load_frame("breakdown")
     if not br.empty and dimension:
         br = br[br["dimension"] == dimension]
