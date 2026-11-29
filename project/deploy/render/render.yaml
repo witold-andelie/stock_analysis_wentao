@@ -1,32 +1,32 @@
-# Render Blueprint (TEMPLATE, not deployed). Dashboard -> New -> Blueprint -> point at this repo/file.
-# Persistent disks need a paid instance type; a disk attaches to one instance (single DuckDB writer).
+# Render Blueprint (R5.1): read-only web app + public GET API for US and German results on the FREE plan.
+# Dashboard -> New -> Blueprint -> this repo, Blueprint path: project/deploy/render/render.yaml
+# Nothing is computed on Render: GitHub Actions runs the pipeline daily and uploads a Run Artifact per market;
+# the service downloads the newest ones at startup and every 6 hours (driftrev.bundle) with a read-only token.
+# Free plan: no disk (files live in the container and are re-synced after every restart), sleeps after 15 min idle.
 services:
   - type: web
-    name: driftrev-api
+    name: driftrev
     runtime: image
     image:
-      url: ghcr.io/OWNER/driftrev:latest
-    plan: starter
+      url: ghcr.io/witold-andelie/driftrev:latest
+    plan: free
     numInstances: 1
     healthCheckPath: /health
-    dockerCommand: sh -c 'python -m driftrev.scheduler & exec uvicorn driftrev.api:app --host 0.0.0.0 --port 8000'
-    disk:
-      name: driftrev-data
-      mountPath: /data
-      sizeGB: 3
+    dockerCommand: sh -c 'exec uvicorn driftrev.api:asgi --host 0.0.0.0 --port ${PORT:-10000}'
     envVars:
-      - key: PORT
-        value: "8000"
       - key: DRIFTREV_DATA_DIR
         value: /data
-      - key: DRIFTREV_API_TOKEN
-        sync: false            # set in the dashboard
-      - key: SEC_USER_AGENT
-        sync: false
-      - key: ALPACA_PAPER
+      - key: DRIFTREV_BUNDLE_SYNC
+        value: "true"
+      - key: DRIFTREV_PUBLIC_READ
+        value: "true"
+      - key: DRIFTREV_READ_ONLY
         value: "true"
       - key: DRIFTREV_ALLOW_ORDERS
         value: "false"
-      # optional, set in dashboard: TELEGRAM_BOT_TOKEN TELEGRAM_CHAT_ID ALPACA_API_KEY ALPACA_SECRET_KEY
-  # The scheduler (daily pipeline 22:30 ET) runs beside the API in the same container because a Render
-  # disk attaches to one service only.
+      - key: DRIFTREV_WEB_DIR
+        value: /app/web/dist
+      - key: DRIFTREV_GITHUB_TOKEN
+        sync: false            # fine-grained token, this repository only, permission Actions: read
+      - key: DRIFTREV_API_TOKEN
+        sync: false            # long random string; guards the non-public routes

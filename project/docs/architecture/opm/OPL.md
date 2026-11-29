@@ -251,7 +251,8 @@ allows a single writer process.
   `project/web/`, design language of the TradePulse web app, built into the image and served by the API at `/`), the
   **REST API** and the **Artifact Store** of the selected **Market Scope** (`/v1/...` = US, `/de/v1/...` = DE; one process
   serves both markets). **Read-only Mode**: `DRIFTREV_PUBLIC_READ=true` lets GET read routes skip **Authenticating**;
-  `DRIFTREV_READ_ONLY=true` makes **Running Pipeline** and the order routes refuse with 403. [SRV] ⬜
+  `DRIFTREV_READ_ONLY=true` makes **Running Pipeline** and the order routes refuse with 403. [SRV] ⬜ (Market Scope,
+  `GET /v1/markets` and Read-only Mode ✅ in `driftrev.api` / `driftrev.artifacts`, `tests/test_hosting.py`; Web App ⬜)
 
 ## SD7 · CI/CD and Housekeeping (`SD7_cicd.dot`)
 
@@ -290,7 +291,8 @@ in **Run Artifacts** that expire, and in one rolling **Snapshot Release Asset**.
   runs the published **Container Image** with no disk. It invokes **Syncing Serving Bundle** (`driftrev.bundle`) at startup
   and every few hours, which requires the latest unexpired **Run Artifact** of each market and the **GitHub Actions API**
   (read-only token, `actions:read`), and changes the **Hosted Artifact Store** of each market from *empty* to *current*.
-  No data enters git or a public location: Run Artifacts stay behind the token. [OPS] ⬜
+  No data enters git or a public location: Run Artifacts stay behind the token. [OPS] ⬜ (Syncing Serving Bundle ✅,
+  verified against the real artifacts on 2026-11-29; the Render service itself is not deployed yet)
 - **GitHub Scheduler** handles **Garbage-collecting GitHub** weekly (`cleanup.yml`). It requires
   **Retention Policy**, changes **Data Cache** and **Run Artifact** entries older than their retention to
   *expired* (deleted) but always keeps the newest cache of each prefix (`driftrev-data-`, `driftrev-de-data-`,

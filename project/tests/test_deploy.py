@@ -69,13 +69,19 @@ def test_fly_manifest():
 
 
 def test_render_manifest():
+    """R5.1: free plan, no disk, read-only web app + public GET API, data synced from Run Artifacts."""
     r = yaml.safe_load((ROOT / "deploy/render/render.yaml").read_text())
     svc = r["services"][0]
+    assert svc["type"] == "web" and svc["runtime"] == "image" and svc["plan"] == "free"
+    assert "disk" not in svc and svc["numInstances"] == 1
     assert svc["healthCheckPath"] == "/health"
     assert svc["image"]["url"].endswith("/driftrev:latest")
-    assert svc["disk"]["mountPath"] == "/data"
+    assert "driftrev.api:asgi" in svc["dockerCommand"] and "${PORT" in svc["dockerCommand"]
+    env = {e["key"]: e.get("value") for e in svc["envVars"] if "value" in e}
+    assert env == {"DRIFTREV_DATA_DIR": "/data", "DRIFTREV_BUNDLE_SYNC": "true", "DRIFTREV_PUBLIC_READ": "true",
+                   "DRIFTREV_READ_ONLY": "true", "DRIFTREV_ALLOW_ORDERS": "false", "DRIFTREV_WEB_DIR": "/app/web/dist"}
     secrets = {e["key"] for e in svc["envVars"] if e.get("sync") is False}
-    assert {"DRIFTREV_API_TOKEN", "SEC_USER_AGENT"} <= secrets
+    assert secrets == {"DRIFTREV_GITHUB_TOKEN", "DRIFTREV_API_TOKEN"}
 
 
 def test_no_secrets_committed_in_manifests():

@@ -391,6 +391,20 @@ class FetchCadence:
 
 
 @dataclass(frozen=True)
+class Serving:
+    """R5.1 read-only hosting: where the serving bundle comes from and how often it is refreshed. The token
+    (DRIFTREV_GITHUB_TOKEN, fine-grained, this repo only, Actions: read) lives in the host's secret store."""
+
+    github_repo: str = "witold-andelie/stock_analysis_wentao"
+    bundle_prefixes: tuple[tuple[str, str], ...] = (("us", "driftrev-results-"), ("de", "driftrev-de-results-"))
+    bundle_branch: str = "main"
+    bundle_refresh_hours: float = 6.0
+    bundle_timeout_s: float = 60.0
+    bundle_max_bytes: int = 200_000_000
+    bundle_list_pages: int = 3          # GitHub artifacts list pages of 100 to scan
+
+
+@dataclass(frozen=True)
 class Settings:
     event: EventRule = field(default_factory=EventRule)
     target: Target = field(default_factory=Target)
@@ -408,6 +422,7 @@ class Settings:
     de_membership: DeMembership = field(default_factory=DeMembership)
     de_universe: DeUniverse = field(default_factory=DeUniverse)
     fetch_cadence: FetchCadence = field(default_factory=FetchCadence)
+    serving: Serving = field(default_factory=Serving)
     random_state: int = 42
 
 

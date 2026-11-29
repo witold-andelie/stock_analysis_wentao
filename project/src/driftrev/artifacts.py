@@ -24,12 +24,19 @@ model.joblib             fitted model bundle {model, features, threshold, name}
 
 Consumers (API / MCP / dashboard) must read ONLY these files and never open the DuckDB
 warehouse: DuckDB allows one writer process, and the scheduler may be writing.
+
+Market scope (R5.1): every reader and writer resolves the directory through `artifacts_dir()`, which is
+`config.ARTIFACTS_DIR` unless `use_market(code)` selects another market's directory for the current context
+(one API process serves `/us/...` and `/de/...`).
 """
 
 from __future__ import annotations
 
 import json
 import math
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from pathlib import Path
 
 import pandas as pd
@@ -54,8 +61,32 @@ MODEL = "model.joblib"
 TIERS = ("STRONG_BUY", "BUY", "WATCH", "SKIP", "AVOID", "NO_CALL")
 
 
+_DIR_OVERRIDE: ContextVar[Path | None] = ContextVar("driftrev_artifacts_dir", default=None)
+
+
+def market_artifacts_dir(code: str) -> Path:
+    """Artifact directory of a market under DATA_ROOT (US: <root>/artifacts, DE: <root>/de/artifacts)."""
+    subdir = config.MARKETS[code].data_subdir
+    return (config.DATA_ROOT / subdir / "artifacts") if subdir else (config.DATA_ROOT / "artifacts")
+
+
+def artifacts_dir() -> Path:
+    """The artifact directory for the current context: a `use_market` override, else config.ARTIFACTS_DIR."""
+    return _DIR_OVERRIDE.get() or config.ARTIFACTS_DIR
+
+
+@contextmanager
+def use_market(code: str) -> Iterator[Path]:
+    """Read and write another market's artifacts inside this block (nesting restores the outer scope)."""
+    token = _DIR_OVERRIDE.set(market_artifacts_dir(code))
+    try:
+        yield _DIR_OVERRIDE.get()
+    finally:
+        _DIR_OVERRIDE.reset(token)
+
+
 def path(name: str) -> Path:
-    return config.ARTIFACTS_DIR / FILES.get(name, name)
+    return artifacts_dir() / FILES.get(name, name)
 
 
 def save_frame(name: str, df: pd.DataFrame) -> Path:
@@ -84,25 +115,25 @@ def _nan_to_none(obj):
 
 def save_metrics(metrics: dict) -> Path:
     config.ensure_dirs()
-    p = config.ARTIFACTS_DIR / METRICS
+    p = artifacts_dir() / METRICS
     clean = _nan_to_none(json.loads(json.dumps(metrics, default=str)))
     p.write_text(json.dumps(clean, indent=2, allow_nan=False))
     return p
 
 
 def load_metrics() -> dict:
-    p = config.ARTIFACTS_DIR / METRICS
+    p = artifacts_dir() / METRICS
     return _nan_to_none(json.loads(p.read_text())) if p.exists() else {}  # tolerate files written before the fix
 
 
 def append_run_log(entry: dict) -> None:
     config.ensure_dirs()
-    with open(config.ARTIFACTS_DIR / RUN_LOG, "a") as fh:
+    with open(artifacts_dir() / RUN_LOG, "a") as fh:
         fh.write(json.dumps(entry, default=str) + "\n")
 
 
 def load_run_log(limit: int = 20) -> list[dict]:
-    p = config.ARTIFACTS_DIR / RUN_LOG
+    p = artifacts_dir() / RUN_LOG
     if not p.exists():
         return []
     lines = p.read_text().strip().splitlines()[-limit:]

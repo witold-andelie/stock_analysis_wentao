@@ -62,7 +62,7 @@ def _check_limit(limit: int, hi: int = 1000) -> int:
 def health() -> dict[str, Any]:
     metrics = artifacts.load_metrics()
     present = {name: artifacts.path(name).exists() for name in artifacts.FILES}
-    present["metrics"] = (artifacts.config.ARTIFACTS_DIR / artifacts.METRICS).exists()
+    present["metrics"] = (artifacts.artifacts_dir() / artifacts.METRICS).exists()
     runs = artifacts.load_run_log(1)
     last = runs[-1] if runs else None
     return {
