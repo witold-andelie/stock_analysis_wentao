@@ -42,9 +42,28 @@ def test_dashboard_hosted_syncs_bundle(art_dir, monkeypatch):
     monkeypatch.setattr(bundle, "sync_all", lambda: calls.append(1) or [
         {"market": "us", "name": "driftrev-results-2026-11-27-1", "files": 10},
         {"market": "de", "error": "HTTPError: 401"}])
+    import streamlit as st
+
+    st.cache_resource.clear()
     at = AppTest.from_file(APP, default_timeout=60).run()
     assert not at.exception, at.exception
     assert calls == [1]
     captions = " ".join(c.value for c in at.sidebar.caption)
     assert "US: synced driftrev-results-2026-11-27-1" in captions and "DE: sync failed (HTTPError)" in captions
     assert "github_pat_test_value" not in str([e.value for e in at.sidebar.caption] + [e.value for e in at.sidebar.markdown])
+
+
+def test_dashboard_explains_failed_sync(empty_art_dir, monkeypatch):
+    """An empty hosted dashboard says why: the sync error is shown, not 'run the pipeline'."""
+    from driftrev import bundle
+
+    monkeypatch.setenv("DRIFTREV_GITHUB_TOKEN", "github_pat_test_value")
+    monkeypatch.setattr(bundle, "sync_all", lambda: [{"market": "us", "error": "HTTPError: 401 Client Error"},
+                                                     {"market": "de", "error": "HTTPError: 401 Client Error"}])
+    import streamlit as st
+
+    st.cache_resource.clear()  # another test may have cached a successful sync in this process
+    at = AppTest.from_file(APP, default_timeout=60).run()
+    assert not at.exception, at.exception
+    assert any("401 Client Error" in e.value for e in at.error)
+    assert not any("Run the pipeline" in i.value for i in at.info)

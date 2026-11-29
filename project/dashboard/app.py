@@ -27,11 +27,16 @@ st.set_page_config(page_title="Drift or Reversal", layout="wide")
 
 
 def _secret(key: str) -> str:
-    """Streamlit secret, if a secrets file exists; never displayed or logged."""
+    """Streamlit secret at the top level or inside one [section]; never displayed or logged."""
     try:
-        return str(st.secrets.get(key, "") or "")
+        if st.secrets.get(key):
+            return str(st.secrets[key])
+        for value in st.secrets.values():
+            if hasattr(value, "get") and value.get(key):
+                return str(value[key])
     except Exception:  # noqa: BLE001 - no secrets.toml locally
-        return ""
+        pass
+    return ""
 
 
 if not os.environ.get("DRIFTREV_GITHUB_TOKEN") and _secret("DRIFTREV_GITHUB_TOKEN"):
@@ -44,6 +49,7 @@ from driftrev import artifacts, bundle, config  # noqa: E402 - after the secret 
 RENDER_URL = "https://driftrev.onrender.com"
 MARKET_LABELS = {"us": "United States · S&P 1500", "de": "Germany · DAX, MDAX, SDAX"}
 HOSTED = bool(os.environ.get("DRIFTREV_GITHUB_TOKEN"))
+ON_CLOUD = Path(__file__).resolve().as_posix().startswith("/mount/src/")  # Streamlit Community Cloud checkout
 
 
 @st.cache_resource(ttl=bundle._settings().bundle_refresh_hours * 3600, show_spinner="Fetching the newest daily results…")
@@ -75,7 +81,19 @@ def _run_log(market: str) -> list:
 
 
 def _empty(what: str) -> None:
-    st.info(f"No {what} yet. Run the pipeline: `python -m driftrev.pipeline --mode update`.")
+    """Say why there is nothing to show: missing secret, failed sync, or no local pipeline run."""
+    failed = next((r for r in sync_reports if r.get("market") == market and r.get("error")), None)
+    if ON_CLOUD and not HOSTED:
+        st.warning("This hosted dashboard has no `DRIFTREV_GITHUB_TOKEN` secret, so it cannot fetch the daily results. "
+                   "App menu → Settings → Secrets, add the line `DRIFTREV_GITHUB_TOKEN = \"github_pat_...\"` "
+                   "(fine-grained token: this repository, Actions: read), save, then reboot the app. "
+                   f"Meanwhile the results are on {RENDER_URL}.")
+    elif failed:
+        st.error(f"Fetching the {MARKET_LABELS.get(market, market)} results failed: {failed['error'][:200]}. "
+                 "Check that the token covers this repository with Actions: read and has not expired, then use "
+                 f"**Retry sync** in the sidebar. Meanwhile the results are on {RENDER_URL}.")
+    else:
+        st.info(f"No {what} yet. Run the pipeline: `python -m driftrev.pipeline --mode update`.")
 
 
 sync_reports = _sync() if HOSTED else []
@@ -91,6 +109,11 @@ with st.sidebar:
         for rep in sync_reports:
             st.caption(f"{rep['market'].upper()}: " + (f"sync failed ({rep['error'].split(':')[0]})" if rep.get("error")
                                                        else f"synced {rep.get('name', '')}"))
+        if any(r.get("error") for r in sync_reports) and st.button("Retry sync"):
+            _sync.clear()
+            st.rerun()
+    elif ON_CLOUD:
+        st.caption("Data sync off: the `DRIFTREV_GITHUB_TOKEN` secret is not set.")
     st.caption("Research output, not investment advice. Read-only: no orders are placed.")
 
 m = _metrics(market)
