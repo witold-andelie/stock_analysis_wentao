@@ -5,12 +5,13 @@ Scope: **US equities** and **German equities on Deutsche Börse Xetra** (DAX + M
 
 ## Live demo
 
-Two independent hosts show the same daily results, so one link still works if the other is down.
+Three independent hosts show the same daily results, so one link still works if another is down.
 
 | | Link | Notes |
 |---|---|---|
 | **Web app** (React, US + Germany, public read-only API) | **<https://driftrev.onrender.com>** | Render free plan: the first visit after 15 idle minutes takes about a minute. API docs at [`/docs`](https://driftrev.onrender.com/docs) |
 | **Dashboard mirror** (Streamlit) | **<https://driftrev.streamlit.app>** | Streamlit Community Cloud: syncs the same daily results itself, independently of Render. Market switch in the sidebar |
+| **Static daily report** (GitHub Pages, also for agents) | **<https://witold-andelie.github.io/stock_analysis_wentao/>** · [Germany](https://witold-andelie.github.io/stock_analysis_wentao/de/) | Written by the daily run itself, never sleeps. Machine-readable: [`summary.md`](https://witold-andelie.github.io/stock_analysis_wentao/summary.md), [`signals.json`](https://witold-andelie.github.io/stock_analysis_wentao/signals.json), [`metrics.json`](https://witold-andelie.github.io/stock_analysis_wentao/metrics.json) (German files under `de/`) |
 
 Both hosts read the newest daily GitHub Actions run; nothing is computed or traded there. Research output, not investment advice.
 

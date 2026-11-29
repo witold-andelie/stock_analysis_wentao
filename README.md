@@ -11,6 +11,6 @@ My solutions for the [DataTalksClub Stock Markets Analytics Zoomcamp](https://gi
 | [`homework5/`](homework5/README.md) | 5 | Three research ideas, including Q3 crash reversal |
 | [**`project/`**](project/README.md) | Final | **Drift or Reversal?**: an event-driven ML trading system for the S&P 1500 |
 
-**Live demo of the final project:** web app <https://driftrev.onrender.com> · dashboard mirror <https://driftrev.streamlit.app> (two hosts, same daily results).
+**Live demo of the final project:** web app <https://driftrev.onrender.com> · dashboard mirror <https://driftrev.streamlit.app> · static daily report <https://witold-andelie.github.io/stock_analysis_wentao/> (same daily results).
 
 [`LESSONS.md`](LESSONS.md) is a running log of the debugging lessons behind answer revisions.
