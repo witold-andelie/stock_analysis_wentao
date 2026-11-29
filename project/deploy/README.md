@@ -25,6 +25,19 @@ After the first publish, make the GHCR package public (or give the platform a pu
 What is public there: the web app and the GET read routes (signals, events, ticker detail with ~60 daily bars,
 backtests, model, research, regime, run log). Pipeline runs, orders and the portfolio answer 403.
 
+## Streamlit Community Cloud: dashboard mirror (R5.1)
+A second public URL that does not depend on Render.
+1. <https://share.streamlit.io> → **Create app** → *Deploy a public app from GitHub*: repository
+   `witold-andelie/stock_analysis_wentao`, branch `main`, main file path `project/dashboard/app.py`,
+   App URL `driftrev` (→ https://driftrev.streamlit.app).
+2. **Advanced settings**: Python **3.12**; Secrets:
+   ```toml
+   DRIFTREV_GITHUB_TOKEN = "github_pat_..."   # the same kind of token as for Render: this repo, Actions: read
+   ```
+3. Deploy. Streamlit installs `project/dashboard/requirements.txt` (next to the main file). The first visit
+   downloads the newest Run Artifact of each market into a temp dir (a few seconds); the sidebar shows the sync
+   state and switches between the US and Germany. Idle apps sleep; a visit wakes them.
+
 ## Required configuration
 - `DRIFTREV_API_TOKEN` (required, long random string; without it the API answers 503)
 - `SEC_USER_AGENT` (required for the pipeline, `"Your Name you@example.com"`)

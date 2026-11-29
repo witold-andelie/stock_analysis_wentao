@@ -111,3 +111,22 @@ def test_no_secrets_committed_in_manifests():
     for p in (ROOT / "deploy").rglob("*"):
         if p.is_file():
             assert not re.search(r"(sk-|xai-)[A-Za-z0-9]{20,}", p.read_text()), p
+
+
+def test_streamlit_cloud_requirements():
+    """R5.1 mirror: dashboard/requirements.txt pins equal requirements.txt and cover every third-party import
+    of the dashboard and of driftrev.{config,artifacts,bundle}."""
+    import ast
+    import sys
+
+    full, dash = _pins(ROOT / "requirements.txt"), _pins(ROOT / "dashboard" / "requirements.txt")
+    assert dash and all(full[k] == v for k, v in dash.items())
+    dist = {"dotenv": "python-dotenv"}
+    for path in (ROOT / "dashboard/app.py", *(ROOT / "src/driftrev" / f"{m}.py" for m in ("config", "artifacts", "bundle"))):
+        for node in ast.walk(ast.parse(path.read_text())):
+            names = [a.name for a in node.names] if isinstance(node, ast.Import) else \
+                [node.module] if isinstance(node, ast.ImportFrom) and node.level == 0 and node.module else []
+            for top in {n.split(".")[0] for n in names}:
+                if top in sys.stdlib_module_names or top in ("driftrev", "__future__"):
+                    continue
+                assert dist.get(top, top) in dash, f"{path.name} imports {top}, missing from dashboard/requirements.txt"

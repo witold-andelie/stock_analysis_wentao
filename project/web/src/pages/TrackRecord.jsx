@@ -9,6 +9,8 @@ import { Badge, DataTable, Empty, Metrics, PageTitle, Resource } from '../compon
 import Chart from '../components/Chart.jsx';
 
 const DEFAULT_LINES = ['model_top5', 'model_top3_concentrated', 'all_events_unconditional'];
+// round to one significant digit (5,616 -> 5,000; 17,862 -> 20,000) so the log axis ends on readable values
+const roundTo1 = (x, f) => { const p = 10 ** Math.floor(Math.log10(x)); return f(x / p) * p; };
 const COLORS = ['#5549e8', '#0b7068', '#954b26', '#b07d12', '#2f6db3', '#8a3f8f', '#5c6980', '#3f8f5a', '#c2410c', '#0e7490'];
 
 export default function TrackRecord() {
@@ -76,7 +78,8 @@ function Equity({ market, names }) {
   const option = {
     tooltip: { trigger: 'axis', valueFormatter: (v) => num(v, 0) },
     xAxis: { type: 'time' },
-    yAxis: { type: 'log', scale: true, axisLabel: { formatter: (v) => num(v, 0) } },
+    // a log axis otherwise snaps to whole decades (1,000 to 100,000) and flattens every curve
+    yAxis: { type: 'log', logBase: 10, min: (v) => roundTo1(v.min * 0.95, Math.floor), max: (v) => roundTo1(v.max * 1.05, Math.ceil), splitNumber: 4, axisLabel: { formatter: (v) => num(v, 0) } },
     series: shown.map((name) => ({ name: strategyLabel(name), type: 'line', showSymbol: false, data: series.get(name), lineStyle: { width: isBenchmark(name) ? 2.5 : 1.8, type: isBenchmark(name) ? 'dashed' : 'solid', color: colorOf(name) }, itemStyle: { color: colorOf(name) } })),
   };
   return <section className="card">

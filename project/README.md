@@ -3,6 +3,29 @@
 Final project for the [Stock Markets Analytics Zoomcamp 2026](https://github.com/DataTalksClub/stock-markets-analytics-zoomcamp).
 Scope: **US equities** and **German equities on Deutsche Börse Xetra** (DAX + MDAX + SDAX; `DRIFTREV_MARKET=de`), with the German extension documented in [§15](#15-extension-german-equities-on-xetra).
 
+## Live demo
+
+Two independent hosts show the same daily results, so one link still works if the other is down.
+
+| | Link | Notes |
+|---|---|---|
+| **Web app** (React, US + Germany, public read-only API) | **<https://driftrev.onrender.com>** | Render free plan: the first visit after 15 idle minutes takes about a minute. API docs at [`/docs`](https://driftrev.onrender.com/docs) |
+| **Dashboard mirror** (Streamlit) | **<https://driftrev.streamlit.app>** | Streamlit Community Cloud: syncs the same daily results itself, independently of Render. Market switch in the sidebar |
+
+Both hosts read the newest daily GitHub Actions run; nothing is computed or traded there. Research output, not investment advice.
+
+[![Overview of the web app: both markets, models and the honest verdict](docs/screenshots/overview.png)](https://driftrev.onrender.com)
+
+| Latest signals (US) | Track record: equity curves (US) |
+|---|---|
+| [![Signals](docs/screenshots/us-signals.png)](https://driftrev.onrender.com/us/signals) | [![Equity curves](docs/screenshots/equity.png)](https://driftrev.onrender.com/us/track-record) |
+| **Ticker detail with daily candles** | **Model: per-model feature importance (Germany)** |
+| [![Ticker](docs/screenshots/ticker.png)](https://driftrev.onrender.com/us/signals) | [![Model](docs/screenshots/model.png)](https://driftrev.onrender.com/de/model) |
+| **Market regime (fragility monitor)** | **Strategies vs benchmarks (US)** |
+| [![Regime](docs/screenshots/regime.png)](https://driftrev.onrender.com/us/regime) | [![Track record](docs/screenshots/track-record.png)](https://driftrev.onrender.com/us/track-record) |
+
+More: [German signals](docs/screenshots/de-signals.png), [phone width](docs/screenshots/mobile.png). How the hosting works: §10 and [`deploy/`](deploy/README.md).
+
 > **The question, asked every evening for every S&P 1500 stock that just had an information shock:**
 > will the move **drift** (continue) or **revert** over the next 10 sessions, after costs?
 
@@ -358,7 +381,7 @@ python -m driftrev.filing_text ingest --max-seconds 1800  # continue the resumab
 
 | Workflow | Trigger | What it does |
 |---|---|---|
-| `ci.yml` | push / PR on `project/**` | ruff lint, pytest (266 tests: API, core invariants, audit, retention, CI contract, dashboard render), every OPM diagram renders and has an OPL section, notebooks valid, web app vitest + production build, `docker compose config`, `docker build` + import check |
+| `ci.yml` | push / PR on `project/**` | ruff lint, pytest (269 tests: API, core invariants, audit, retention, CI contract, dashboard render), every OPM diagram renders and has an OPL section, notebooks valid, web app vitest + production build, `docker compose config`, `docker build` + import check |
 | `daily.yml` | 22:30 ET Mon–Fri; Sunday retrain; manual | restore the warehouse from the Actions cache → `pipeline --mode update` → job summary, **GitHub Pages results site** (`index.html` with an SVG equity chart, `signals.json`, `metrics.json`), run artifact (30-day expiry), save cache, optional Telegram/webhook push; Sunday: snapshot Release asset |
 | `image.yml` | push on `project/**`; manual | build and push `ghcr.io/<owner>/driftrev` (`latest`, `sha-*`), then pull and check `/health` |
 | `cleanup.yml` | weekly; manual (dry-run) | delete Actions caches > 3 days (keeping the newest), artifacts and workflow runs > 30 days, and old snapshot assets |
@@ -399,9 +422,12 @@ python -m driftrev.filing_text ingest --max-seconds 1800  # continue the resumab
   - `submit_orders` refuses unless `confirm=true` **and** `DRIFTREV_ALLOW_ORDERS=true`, skips held tickers
     and open orders, and is not an agent tool;
   - `close_expired_positions` exits after the latest signal's `exit_by_date`.
-* **Dashboard** (`streamlit run dashboard/app.py`): overview vs SPY, signals, equity curves, trades, model,
-  **research** (walk-forward, model variants, composition, capacity, costs, holding period, filing text,
-  survivorship), the rolling-window guide, and pipeline runs. It is rendered headlessly in the tests.
+* **Dashboard** (`streamlit run dashboard/app.py`): overview vs the market index, signals, equity curves, trades,
+  model, **research** (walk-forward, model variants, composition, capacity, costs, holding period, filing text,
+  survivorship), the rolling-window guide, and pipeline runs, with a US / Germany switch in the sidebar. It is
+  rendered headlessly in the tests. **Hosted mirror: [driftrev.streamlit.app](https://driftrev.streamlit.app)** on Streamlit Community Cloud. With the
+  secret `DRIFTREV_GITHUB_TOKEN` it syncs the newest daily Run Artifacts itself (first visit, then every 6 hours),
+  so it does not depend on Render; it installs only [`dashboard/requirements.txt`](dashboard/requirements.txt).
 * **Containers:** `docker compose up -d` starts `api` (:8000), `mcp` (:8001), `dashboard` (:8501) and
   `scheduler` on a shared `/data` volume. Deployment templates for Cloud Run, Fly.io and Render are in
   [`deploy/`](deploy/README.md).
@@ -439,7 +465,7 @@ python -m driftrev.pipeline --mode update --retrain --tune
 DRIFTREV_SNAPSHOT_URL=https://github.com/witold-andelie/stock_analysis_wentao/releases/download/data-snapshot/driftrev_snapshot.zip \
   python -m driftrev.pipeline --mode file --retrain
 
-python -m pytest tests -q && ruff check .                   # 266 tests, lint
+python -m pytest tests -q && ruff check .                   # 269 tests, lint
 jupyter notebook notebooks/                                 # 00 … 06, executed with outputs (06 needs data/de)
 
 # Docker: api :8000, mcp :8001, dashboard :8501, scheduler. Set DRIFTREV_API_TOKEN in .env first.
@@ -477,7 +503,7 @@ project/
                   signals · pipeline · artifacts · report · housekeeping · notify                                      (signalling + ops)
                   api · service · security · mcp_server · agent_tools · broker · scheduler · bundle                    (serving / execution)
   notebooks/      00 end-to-end · 01 data & EDA · 02 modeling · 03 simulation & analysis · 04 rolling-window guide · 05 research improvements · 06 German extension
-  web/ (React read-only app)  dashboard/  agent/  deploy/  docs/architecture/opm/  docs/REPRODUCIBILITY_AUDIT.md  scripts/  tests/ (266)
+  web/ (React read-only app)  dashboard/  agent/  deploy/  docs/architecture/opm/  docs/REPRODUCIBILITY_AUDIT.md  scripts/  tests/ (269)
   Dockerfile · docker-compose.yml · requirements{,-runtime,-dev}.txt · ruff.toml · .env.example
 ../.github/workflows/   ci.yml · daily.yml · daily_de.yml · image.yml · cleanup.yml
 ```
@@ -541,11 +567,11 @@ project/
 | Cron re-run for the latest data | `run_daily.sh`, `crontab.example`, scheduler container, `daily.yml`; market-aware scheduler for Germany, no German daily CD job yet (§15) |
 | Two regimes (file vs download) | US: `--mode file` / `--mode update`; DE: `--mode warehouse` / `--mode update`, no `file` mode (§15) |
 | Incremental loading with storage outside GitHub | DuckDB warehouse, Actions cache, Release snapshot; separate German data directory (§15) |
-| Bonus: code design | OPM model, module boundaries, shared multi-market pipeline, 266 tests, ruff, CI, independent audit |
+| Bonus: code design | OPM model, module boundaries, shared multi-market pipeline, 269 tests, ruff, CI, independent audit |
 | Bonus: broker API | `broker.py` (Alpaca paper, GTC brackets, order guard); `broker_ibkr.py` (IBKR paper by default, offline-tested only; §15) |
 | Bonus: monitoring | dashboard, GitHub Pages site, Telegram/webhook notifications, REST/MCP agent interface |
 | Bonus: containerization | Dockerfile + docker-compose (4 services), GHCR image |
-| Bonus: cloud deployment | Live read-only web app + API on Render: [driftrev.onrender.com](https://driftrev.onrender.com) (§10); GitHub Actions daily CD + Pages; Cloud Run / Fly / Render templates |
+| Bonus: cloud deployment | Live read-only web app + API on Render: [driftrev.onrender.com](https://driftrev.onrender.com), dashboard mirror on Streamlit Community Cloud: [driftrev.streamlit.app](https://driftrev.streamlit.app) (§10); GitHub Actions daily CD + Pages; Cloud Run / Fly / Render templates |
 
 ## 15. Extension: German equities on Xetra
 

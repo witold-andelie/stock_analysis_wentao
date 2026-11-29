@@ -91,7 +91,7 @@ digraph SD7 {
   cloud -> p_dep [arrowhead=odot]; vol -> p_dep [arrowhead=odot]; secret -> p_dep [arrowhead=odot, label="(API token etc.)"];
   p_dep -> apisvc [dir=both, label="not deployed → serving"];
 
-  // R5.1 · free read-only hosting (bundle sync implemented; Render deploy pending, dotted)
+  // R5.1 · free read-only hosting: Render web app (live) + Streamlit Community Cloud dashboard mirror (dotted until deployed)
   render  [shape=box, style="filled,dashed", fillcolor="#ffffff", label="Render free web service\n(runtime: image, no disk,\nsleeps after 15 min idle)"];
   ghapi   [shape=box, style="filled,dashed", fillcolor="#ffffff", label="GitHub Actions API\n(read-only token: actions:read)"];
   hosted  [shape=box, style=filled, fillcolor="#d1f0d1", label="Hosted Artifact Store\n(per market, ephemeral)"];
@@ -101,4 +101,9 @@ digraph SD7 {
   p_bundle -> hosted [dir=both, label="empty → current"];
   operator -> p_free [arrowhead=dot]; image -> p_free [arrowhead=odot, label="[published]"]; render -> p_free [arrowhead=odot];
   p_free -> p_bundle [style=dashed, label="[startup, every N h]"]; p_free -> apisvc [dir=both, label="not deployed → serving (live)"];
+  stcloud [shape=box, style="filled,dashed", fillcolor="#ffffff", label="Streamlit Community Cloud\n(main file project/dashboard/app.py,\nsecret DRIFTREV_GITHUB_TOKEN)"];
+  mirror  [shape=box, style="filled,dotted", fillcolor="#f2f2f2", label="Dashboard Mirror\n(second public URL)"];
+  p_mirror [shape=ellipse, style="filled,dotted", fillcolor="#f2f2f2", label="Hosting Dashboard Mirror\n(independent of Render)"];
+  operator -> p_mirror [arrowhead=dot]; stcloud -> p_mirror [arrowhead=odot];
+  p_mirror -> p_bundle [style=dashed, label="[first visit, every N h]"]; p_mirror -> mirror [dir=both, label="not deployed → serving"];
 }

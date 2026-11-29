@@ -2,11 +2,19 @@
 
   PYTHONPATH=src streamlit run dashboard/app.py
 Single page with tabs on purpose (no pages/ dir: avoids multipage auto-discovery bugs).
+
+Hosted mirror (R5.1, Streamlit Community Cloud): main file `project/dashboard/app.py`, dependencies from
+`dashboard/requirements.txt`, secret `DRIFTREV_GITHUB_TOKEN` (fine-grained, this repository, Actions: read).
+With the token set, the newest daily Run Artifact of each market is synced on the first visit and every
+6 hours (driftrev.bundle), independently of the Render web app. Without it the dashboard reads local artifacts.
 """
 
 from __future__ import annotations
 
+import os
 import sys
+import tempfile
+from contextlib import nullcontext
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
@@ -15,32 +23,77 @@ import pandas as pd
 import plotly.express as px
 import streamlit as st
 
-from driftrev import artifacts
-
 st.set_page_config(page_title="Drift or Reversal", layout="wide")
 
 
-@st.cache_data(ttl=300)
-def _frame(name: str) -> pd.DataFrame:
-    return artifacts.load_frame(name)
+def _secret(key: str) -> str:
+    """Streamlit secret, if a secrets file exists; never displayed or logged."""
+    try:
+        return str(st.secrets.get(key, "") or "")
+    except Exception:  # noqa: BLE001 - no secrets.toml locally
+        return ""
+
+
+if not os.environ.get("DRIFTREV_GITHUB_TOKEN") and _secret("DRIFTREV_GITHUB_TOKEN"):
+    # Streamlit Community Cloud: the token comes from the app's secrets; synced files go to a temp dir
+    os.environ["DRIFTREV_GITHUB_TOKEN"] = _secret("DRIFTREV_GITHUB_TOKEN")
+    os.environ.setdefault("DRIFTREV_DATA_DIR", str(Path(tempfile.gettempdir()) / "driftrev-data"))
+
+from driftrev import artifacts, bundle, config  # noqa: E402 - after the secret reaches the environment
+
+RENDER_URL = "https://driftrev.onrender.com"
+MARKET_LABELS = {"us": "United States · S&P 1500", "de": "Germany · DAX, MDAX, SDAX"}
+HOSTED = bool(os.environ.get("DRIFTREV_GITHUB_TOKEN"))
+
+
+@st.cache_resource(ttl=bundle._settings().bundle_refresh_hours * 3600, show_spinner="Fetching the newest daily results…")
+def _sync() -> list[dict]:
+    """Hosted mode: newest Run Artifact per market, at most once per refresh period for all visitors."""
+    return bundle.sync_all()
+
+
+def _scope(market: str):
+    """The default market reads config.ARTIFACTS_DIR; the other one its own store (artifacts.use_market)."""
+    return nullcontext() if market == config.MARKET.code else artifacts.use_market(market)
 
 
 @st.cache_data(ttl=300)
-def _metrics() -> dict:
-    return artifacts.load_metrics()
+def _frame(market: str, name: str) -> pd.DataFrame:
+    with _scope(market):
+        return artifacts.load_frame(name)
+
+
+@st.cache_data(ttl=300)
+def _metrics(market: str) -> dict:
+    with _scope(market):
+        return artifacts.load_metrics()
+
+
+def _run_log(market: str) -> list:
+    with _scope(market):
+        return artifacts.load_run_log(50)
 
 
 def _empty(what: str) -> None:
     st.info(f"No {what} yet. Run the pipeline: `python -m driftrev.pipeline --mode update`.")
 
 
-m = _metrics()
+sync_reports = _sync() if HOSTED else []
 with st.sidebar:
     st.header("Drift or Reversal")
+    codes = list(MARKET_LABELS)
+    market = st.radio("Market", codes, index=codes.index(config.MARKET.code) if config.MARKET.code in codes else 0,
+                      format_func=MARKET_LABELS.get)
     if st.button("Refresh"):
         st.cache_data.clear()
-    st.caption("Make it live: deploy this repo on Streamlit Cloud (main file `dashboard/app.py`, "
-               "artifacts via a synced data dir), or run `docker compose up -d` and open :8501.")
+    st.markdown(f"Main web app: [{RENDER_URL[8:]}]({RENDER_URL})")
+    if HOSTED:
+        for rep in sync_reports:
+            st.caption(f"{rep['market'].upper()}: " + (f"sync failed ({rep['error'].split(':')[0]})" if rep.get("error")
+                                                       else f"synced {rep.get('name', '')}"))
+    st.caption("Research output, not investment advice. Read-only: no orders are placed.")
+
+m = _metrics(market)
 
 st.title("Drift or Reversal? Signal monitor")
 t_over, t_sig, t_eq, t_tr, t_model, t_res, t_guide, t_runs = st.tabs(
@@ -50,7 +103,7 @@ with t_over:
     if not m:
         _empty("metrics")
     else:
-        sig = _frame("signals")
+        sig = _frame(market, "signals")
         reg = (m.get("regime") or {})
         c = st.columns(4)
         c[0].metric("Data through", str(m.get("data_through", "?")))
@@ -60,18 +113,20 @@ with t_over:
         strategies = m.get("strategies") or []
         if strategies:
             best = max(strategies, key=lambda s: s.get("sharpe") or -9)
-            spy = next((b for b in m.get("benchmarks", []) if "SPY" in str(b.get("name", b.get("strategy", "")))), {})
+            # the market's index (SPY / DAX buy & hold), not the HW1 momentum benchmark
+            spy = next((b for b in m.get("benchmarks", []) if str(b.get("name", b.get("strategy", ""))).endswith("_buy_hold")), {})
+            index_name = str(spy.get("name", "index")).split("_")[0]
             st.subheader(f"Best strategy: {best.get('name', best.get('strategy', '?'))}")
             k = st.columns(3)
             for col, key in zip(k, ("cagr", "sharpe", "max_drawdown")):
                 v, b = best.get(key), spy.get(key)
                 col.metric(key.upper(), f"{v:.2f}" if isinstance(v, (int, float)) else "n/a",
-                           f"SPY {b:.2f}" if isinstance(b, (int, float)) else None, delta_color="off")
+                           f"{index_name} {b:.2f}" if isinstance(b, (int, float)) else None, delta_color="off")
             table = pd.DataFrame(strategies + (m.get("benchmarks") or [])).drop(columns=["report_card"], errors="ignore")
             st.dataframe(table, use_container_width=True)
 
 with t_sig:
-    sig = _frame("signals")
+    sig = _frame(market, "signals")
     if sig.empty:
         _empty("signals")
     else:
@@ -80,7 +135,7 @@ with t_sig:
         st.dataframe(view.sort_values("prob", ascending=False), use_container_width=True)
 
 with t_eq:
-    eq = _frame("equity")
+    eq = _frame(market, "equity")
     if eq.empty:
         _empty("equity curves")
     else:
@@ -89,7 +144,7 @@ with t_eq:
         st.plotly_chart(fig, use_container_width=True)
 
 with t_tr:
-    tr = _frame("trades")
+    tr = _frame(market, "trades")
     if tr.empty:
         _empty("trades")
     else:
@@ -101,10 +156,12 @@ with t_tr:
                             use_container_width=True)
 
 with t_model:
-    imp, br = _frame("importance"), _frame("breakdown")
+    imp, br = _frame(market, "importance"), _frame(market, "breakdown")
     if imp.empty and br.empty:
         _empty("model artifacts")
     if not imp.empty:
+        if "model" in imp:  # each fitted model has its own importance scale: show one at a time
+            imp = imp[imp["model"] == st.selectbox("Fitted model", list(imp["model"].unique()))]
         top = imp.sort_values("importance", ascending=False).head(20)
         st.plotly_chart(px.bar(top, x="importance", y="feature", orientation="h").update_yaxes(autorange="reversed"),
                         use_container_width=True)
@@ -114,7 +171,7 @@ with t_model:
 
 with t_res:
     wf_m = m.get("walkforward") or {}
-    wf_eq = _frame("walkforward_equity.parquet")
+    wf_eq = _frame(market, "walkforward_equity.parquet")
     st.subheader("Walk-forward track record (yearly expanding refits, stitched out-of-sample)")
     if wf_m:
         st.json({k: v for k, v in wf_m.items() if not isinstance(v, (list, dict))}, expanded=False)
@@ -131,7 +188,7 @@ with t_res:
                         ("Cost models: flat vs cap-aware", "cost_models.parquet"),
                         ("Filing text event study (R4)", "filing_text_study.parquet"),
                         ("Survivorship: current members vs point-in-time universe", "survivorship.parquet")):
-        df = _frame(name)
+        df = _frame(market, name)
         st.subheader(title)
         if df.empty:
             st.caption("not produced yet")
@@ -145,7 +202,7 @@ with t_guide:
     else:
         st.markdown(f"**Key causal test:** {g.get('key_causal_test')}  \n**Verdict:** {g.get('verdict')}  \n"
                     f"**Arm D:** {g.get('arm_d')}")
-        arms = _frame("guide_arms.parquet")
+        arms = _frame(market, "guide_arms.parquet")
         if not arms.empty:
             st.dataframe(arms, use_container_width=True)
         cards = [{"name": s["name"], "cagr": s.get("cagr"), "sharpe": s.get("sharpe"), "max_drawdown": s.get("max_drawdown"),
@@ -154,13 +211,13 @@ with t_guide:
         if cards:
             st.subheader("Report card (guide Section 9.3), identical execution & risk framework")
             st.dataframe(pd.DataFrame(cards), use_container_width=True)
-        stress = _frame("cost_stress.parquet")
+        stress = _frame(market, "cost_stress.parquet")
         if not stress.empty:
             st.subheader("Cost stress test")
             st.dataframe(stress.pivot_table(index="strategy", columns="cost_mult", values="cagr"), use_container_width=True)
 
 with t_runs:
-    log = artifacts.load_run_log(50)
+    log = _run_log(market)
     if not log:
         _empty("pipeline runs")
     else:

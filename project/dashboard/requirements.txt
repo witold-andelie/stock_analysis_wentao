@@ -1,0 +1,10 @@
+# Streamlit Community Cloud installs this file (it sits next to the main file dashboard/app.py).
+# Only what the dashboard and driftrev.{config,artifacts,bundle} import; pins equal requirements.txt
+# (checked by tests/test_deploy.py). Python 3.12.
+streamlit==1.45.1
+pandas==2.2.3
+numpy==1.26.4
+pyarrow==18.1.0
+plotly==7.1.0
+requests==2.34.2
+python-dotenv==1.2.4

@@ -297,6 +297,12 @@ in **Run Artifacts** that expire, and in one rolling **Snapshot Release Asset**.
   node stage. Render runs the start command without a shell, so the port is fixed (`--port 10000`, `PORT=10000`).
   [OPS] ✅ (live at https://driftrev.onrender.com since 2026-11-29; both markets synced, data through 2026-11-27; pipeline runs,
   orders and the portfolio answer 403)
+- **Operator** handles **Hosting Dashboard Mirror** (R5.1, `dashboard/app.py` on **Streamlit Community Cloud**), which
+  requires the **GitHub Actions API** through the secret `DRIFTREV_GITHUB_TOKEN` and invokes **Syncing Serving
+  Bundle** on the first visit and every few hours, independently of Render, so a second public URL keeps the results
+  readable if one host fails. The dashboard switches between the US and German stores and installs only
+  `dashboard/requirements.txt`. It changes **Dashboard Mirror** from *not deployed* to *serving*. [OPS] ⬜ (code ✅;
+  the Streamlit app needs the owner's account)
 - **GitHub Scheduler** handles **Garbage-collecting GitHub** weekly (`cleanup.yml`). It requires
   **Retention Policy**, changes **Data Cache** and **Run Artifact** entries older than their retention to
   *expired* (deleted) but always keeps the newest cache of each prefix (`driftrev-data-`, `driftrev-de-data-`,

@@ -23,3 +23,28 @@ def test_dashboard_renders_with_artifacts(art_dir):
 def test_dashboard_renders_empty(empty_art_dir):
     at = AppTest.from_file(APP, default_timeout=60).run()
     assert not at.exception, at.exception
+
+
+def test_dashboard_market_switch(art_dir):
+    """R5.1 mirror: the sidebar switches between the US and German stores; an empty store still renders."""
+    at = AppTest.from_file(APP, default_timeout=60).run()
+    assert at.sidebar.radio[0].options == ["United States · S&P 1500", "Germany · DAX, MDAX, SDAX"]
+    at.sidebar.radio[0].set_value("de").run()
+    assert not at.exception, at.exception
+
+
+def test_dashboard_hosted_syncs_bundle(art_dir, monkeypatch):
+    """With a token (Streamlit Cloud secret) the newest Run Artifacts are synced; the token is never shown."""
+    from driftrev import bundle
+
+    calls = []
+    monkeypatch.setenv("DRIFTREV_GITHUB_TOKEN", "github_pat_test_value")
+    monkeypatch.setattr(bundle, "sync_all", lambda: calls.append(1) or [
+        {"market": "us", "name": "driftrev-results-2026-11-27-1", "files": 10},
+        {"market": "de", "error": "HTTPError: 401"}])
+    at = AppTest.from_file(APP, default_timeout=60).run()
+    assert not at.exception, at.exception
+    assert calls == [1]
+    captions = " ".join(c.value for c in at.sidebar.caption)
+    assert "US: synced driftrev-results-2026-11-27-1" in captions and "DE: sync failed (HTTPError)" in captions
+    assert "github_pat_test_value" not in str([e.value for e in at.sidebar.caption] + [e.value for e in at.sidebar.markdown])
