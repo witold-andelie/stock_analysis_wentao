@@ -265,7 +265,9 @@ def write_brief(root: Path) -> dict:
     lines = _brief_lines(brief)
     md = {"h1": "# {}\n", "h2": "\n## {}\n", "p": "{}\n", "li": "- {}"}
     (root / "brief.json").write_text(json.dumps(brief, indent=1, default=str))
-    (root / "brief.md").write_text("\n".join(md[k].format(t) for k, t in lines) + "\n")
+    # a paragraph right after a list needs a blank line, or Markdown folds it into the last item
+    md_lines = [("\n" if k == "p" and i and lines[i - 1][0] == "li" else "") + md[k].format(t) for i, (k, t) in enumerate(lines)]
+    (root / "brief.md").write_text("\n".join(md_lines) + "\n")
     body, in_list = "", False
     for k, t in lines:
         if (k == "li") != in_list:

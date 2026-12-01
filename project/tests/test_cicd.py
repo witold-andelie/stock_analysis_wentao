@@ -230,6 +230,7 @@ def test_agent_brief_two_markets(tmp_path):
     md = (tmp_path / "brief.md").read_text()
     assert "No event reached WATCH" in md and "No earnings release, crash day or breakout qualified" in md
     assert "opens no new positions" in md and len(md) < 4000
+    assert "\n\nDetails:" in md  # not folded into the last list item
     assert "<ul><li>FOUR" in (tmp_path / "brief.html").read_text()
     (tmp_path / "de" / "metrics.json").unlink()
     assert report.write_brief(tmp_path)["de"] == "missing"
