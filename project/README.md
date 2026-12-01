@@ -11,7 +11,7 @@ Three independent hosts show the same daily results, so one link still works if 
 |---|---|---|
 | **Web app** (React, US + Germany, public read-only API) | **<https://driftrev.onrender.com>** | Render free plan: the first visit after 15 idle minutes takes about a minute. API docs at [`/docs`](https://driftrev.onrender.com/docs) |
 | **Dashboard mirror** (Streamlit) | **<https://driftrev.streamlit.app>** | Streamlit Community Cloud: syncs the same daily results itself, independently of Render. Market switch in the sidebar |
-| **Static daily report** (GitHub Pages, also for agents) | **<https://witold-andelie.github.io/stock_analysis_wentao/>** · [Germany](https://witold-andelie.github.io/stock_analysis_wentao/de/) | Written by the daily run itself, never sleeps. Machine-readable: [`summary.md`](https://witold-andelie.github.io/stock_analysis_wentao/summary.md), [`signals.json`](https://witold-andelie.github.io/stock_analysis_wentao/signals.json), [`metrics.json`](https://witold-andelie.github.io/stock_analysis_wentao/metrics.json) (German files under `de/`) |
+| **Static daily report** (GitHub Pages, also for agents) | **<https://witold-andelie.github.io/stock_analysis_wentao/>** · [Germany](https://witold-andelie.github.io/stock_analysis_wentao/de/) | Written by the daily run itself, never sleeps. **For agents: [`brief.md`](https://witold-andelie.github.io/stock_analysis_wentao/brief.md)** (both markets, ~2 KB; also `brief.json`, `brief.html`). Full files: [`summary.md`](https://witold-andelie.github.io/stock_analysis_wentao/summary.md), [`signals.json`](https://witold-andelie.github.io/stock_analysis_wentao/signals.json), [`metrics.json`](https://witold-andelie.github.io/stock_analysis_wentao/metrics.json) (German files under `de/`) |
 
 All three show the newest daily GitHub Actions run; nothing is computed or traded on the hosts. Research output, not investment advice.
 
@@ -382,7 +382,7 @@ python -m driftrev.filing_text ingest --max-seconds 1800  # continue the resumab
 
 | Workflow | Trigger | What it does |
 |---|---|---|
-| `ci.yml` | push / PR on `project/**` | ruff lint, pytest (272 tests: API, core invariants, audit, retention, CI contract, dashboard render), every OPM diagram renders and has an OPL section, notebooks valid, web app vitest + production build, `docker compose config`, `docker build` + import check |
+| `ci.yml` | push / PR on `project/**` | ruff lint, pytest (276 tests: API, core invariants, audit, retention, CI contract, dashboard render), every OPM diagram renders and has an OPL section, notebooks valid, web app vitest + production build, `docker compose config`, `docker build` + import check |
 | `daily.yml` | 22:30 ET Mon–Fri; Sunday retrain; manual | restore the warehouse from the Actions cache → `pipeline --mode update` → job summary, **GitHub Pages results site** (`index.html` with an SVG equity chart, `signals.json`, `metrics.json`), run artifact (30-day expiry), save cache, optional Telegram/webhook push; Sunday: snapshot Release asset |
 | `image.yml` | push on `project/**`; manual | build and push `ghcr.io/<owner>/driftrev` (`latest`, `sha-*`), then pull and check `/health` |
 | `cleanup.yml` | weekly; manual (dry-run) | delete Actions caches > 3 days (keeping the newest), artifacts and workflow runs > 30 days, and old snapshot assets |
@@ -466,7 +466,7 @@ python -m driftrev.pipeline --mode update --retrain --tune
 DRIFTREV_SNAPSHOT_URL=https://github.com/witold-andelie/stock_analysis_wentao/releases/download/data-snapshot/driftrev_snapshot.zip \
   python -m driftrev.pipeline --mode file --retrain
 
-python -m pytest tests -q && ruff check .                   # 272 tests, lint
+python -m pytest tests -q && ruff check .                   # 276 tests, lint
 jupyter notebook notebooks/                                 # 00 … 06, executed with outputs (06 needs data/de)
 
 # Docker: api :8000, mcp :8001, dashboard :8501, scheduler. Set DRIFTREV_API_TOKEN in .env first.
@@ -504,7 +504,7 @@ project/
                   signals · pipeline · artifacts · report · housekeeping · notify                                      (signalling + ops)
                   api · service · security · mcp_server · agent_tools · broker · scheduler · bundle                    (serving / execution)
   notebooks/      00 end-to-end · 01 data & EDA · 02 modeling · 03 simulation & analysis · 04 rolling-window guide · 05 research improvements · 06 German extension
-  web/ (React read-only app)  dashboard/  agent/  deploy/  docs/architecture/opm/  docs/REPRODUCIBILITY_AUDIT.md  scripts/  tests/ (272)
+  web/ (React read-only app)  dashboard/  agent/  deploy/  docs/architecture/opm/  docs/REPRODUCIBILITY_AUDIT.md  scripts/  tests/ (276)
   Dockerfile · docker-compose.yml · requirements{,-runtime,-dev}.txt · ruff.toml · .env.example
 ../.github/workflows/   ci.yml · daily.yml · daily_de.yml · image.yml · cleanup.yml
 ```
@@ -568,7 +568,7 @@ project/
 | Cron re-run for the latest data | `run_daily.sh`, `crontab.example`, scheduler container, `daily.yml`; market-aware scheduler for Germany, no German daily CD job yet (§15) |
 | Two regimes (file vs download) | US: `--mode file` / `--mode update`; DE: `--mode warehouse` / `--mode update`, no `file` mode (§15) |
 | Incremental loading with storage outside GitHub | DuckDB warehouse, Actions cache, Release snapshot; separate German data directory (§15) |
-| Bonus: code design | OPM model, module boundaries, shared multi-market pipeline, 272 tests, ruff, CI, independent audit |
+| Bonus: code design | OPM model, module boundaries, shared multi-market pipeline, 276 tests, ruff, CI, independent audit |
 | Bonus: broker API | `broker.py` (Alpaca paper, GTC brackets, order guard); `broker_ibkr.py` (IBKR paper by default, offline-tested only; §15) |
 | Bonus: monitoring | dashboard, GitHub Pages site, Telegram/webhook notifications, REST/MCP agent interface |
 | Bonus: containerization | Dockerfile + docker-compose (4 services), GHCR image |

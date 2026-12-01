@@ -4,7 +4,11 @@ Writes `index.html` (self-contained, no JS), `summary.md` (for the Actions job s
 `signals.json`, `events_recent.json` and `metrics.json` (machine-readable, so a 24/7 agent can
 read results from Pages even when the API is not deployed).
 
-    python -m driftrev.report
+`write_brief` adds a small two-market brief at the Pages root (`brief.md`, `brief.json`, `brief.html`,
+a few KB each) for personal agents: always on (no cold start), one fetch for both markets.
+
+    python -m driftrev.report                 # this market's site under data/site/
+    python -m driftrev.report brief pages     # brief.* from pages/ (US) and pages/de/ (Germany)
 """
 
 from __future__ import annotations
@@ -12,7 +16,9 @@ from __future__ import annotations
 import html
 import json
 import shutil
+import sys
 from datetime import UTC, datetime
+from pathlib import Path
 
 import pandas as pd
 
@@ -177,5 +183,104 @@ Machine-readable: <a href="signals.json">signals.json</a> · <a href="events_rec
     return {"site": str(site), "signals": len(sig), "actionable_90d": len(actionable)}
 
 
+RATED = ("STRONG_BUY", "BUY", "WATCH")
+BRIEF_MARKETS = (("us", "", "United States · S&P 1500", "USD"), ("de", "de/", "Germany · DAX, MDAX, SDAX", "EUR"))
+WEB_APP = "https://driftrev.onrender.com"
+PAGES = "https://witold-andelie.github.io/stock_analysis_wentao/"
+BRIEF_FIELDS = ("ticker", "company", "event_family", "tier", "prob", "expected_net_return", "entry_ref_price",
+                "stop_loss_price", "take_profit_price", "exit_by_date")
+
+
+def _read_json(path: Path):
+    try:
+        return json.loads(path.read_text())
+    except (OSError, ValueError):
+        return None
+
+
+def _round(v):
+    return round(v, 4) if isinstance(v, float) else v
+
+
+def _market_brief(site: Path, code: str, sub: str, label: str, currency: str) -> dict:
+    m, sig = _read_json(site / "metrics.json"), _read_json(site / "signals.json")
+    if not m:
+        return {"market": code, "name": label, "status": "missing"}
+    model, reg = m.get("model") or {}, m.get("regime") or {}
+    rows = [r for r in (sig or []) if str(r.get("date", ""))[:10] == m.get("data_through")]
+    pick = lambda r: {k: _round(r.get(k)) for k in BRIEF_FIELDS}  # noqa: E731
+    rated = [pick(r) for r in rows if str(r.get("tier", "")).upper() in RATED]
+    top = [pick(r) for r in sorted(rows, key=lambda r: -(r.get("prob") or 0))[:3]]
+    return {"market": code, "name": label, "status": "ok", "currency": currency,
+            "data_through": m.get("data_through"), "generated_at": m.get("generated_at"),
+            "regime": {"state": reg.get("state"), "points": reg.get("points"),
+                       "no_new_positions": reg.get("state") == "stressed"},
+            "model": {"name": model.get("name"), "threshold": _round(model.get("threshold")),
+                      "test_auc": _round(model.get("test_auc")), "test_base_rate": _round(model.get("test_base_rate"))},
+            "n_events": len(rows), "rated": rated, "top_by_prob": top,
+            "links": {"web": f"{WEB_APP}/{code}/signals", "summary": f"{PAGES}{sub}summary.md"}}
+
+
+def _signal_line(r: dict, currency: str) -> str:
+    pct = lambda v: "–" if v is None else f"{v:+.1%}"  # noqa: E731
+    money = lambda v: "–" if v is None else f"{v:,.2f}"  # noqa: E731
+    return (f"{r['ticker']} {r.get('company') or ''} · {str(r.get('event_family', '')).replace('_', ' ')} · "
+            f"{r.get('tier')} · P(+2% in 10 sessions) {(r.get('prob') or 0):.0%} · expected net "
+            f"{pct(r.get('expected_net_return'))} · ref {money(r.get('entry_ref_price'))} {currency} · stop "
+            f"{money(r.get('stop_loss_price'))} / target {money(r.get('take_profit_price'))} · exit by {r.get('exit_by_date')}")
+
+
+def _brief_lines(brief: dict) -> list[tuple[str, str]]:
+    """(kind, text) lines shared by brief.md and brief.html: h1, h2, p, li."""
+    out = [("h1", "DriftRev daily brief"),
+           ("p", f"Generated {brief['generated_at']}. Research output, not investment advice. "
+                 "P = model probability that the stock gains at least 2% from the next open to the close "
+                 "10 sessions later; only WATCH or better passes the threshold.")]
+    for mk in brief["markets"]:
+        if mk["status"] != "ok":
+            out += [("h2", mk["name"]), ("p", "No published results.")]
+            continue
+        reg, model = mk["regime"], mk["model"]
+        out += [("h2", f"{mk['name']} · data through {mk['data_through']}"),
+                ("p", f"Regime {reg['state']} ({reg['points']} of 5 points)"
+                      + (": the strategy opens no new positions." if reg["no_new_positions"] else ".")
+                      + f" Model {model['name']}, threshold {model['threshold']:.0%}, test AUC {model['test_auc']:.3f}, "
+                        f"base rate {model['test_base_rate']:.0%}. Events on the latest session: {mk['n_events']}.")]
+        if mk["rated"]:
+            out += [("p", "Rated WATCH or better:")] + [("li", _signal_line(r, mk["currency"])) for r in mk["rated"]]
+        elif mk["n_events"]:
+            out += [("p", "No event reached WATCH. Highest probabilities, below the threshold and not traded:")]
+            out += [("li", _signal_line(r, mk["currency"])) for r in mk["top_by_prob"]]
+        else:
+            out += [("p", "No earnings release, crash day or breakout qualified on this session.")]
+        out += [("p", f"Details: {mk['links']['web']} · {mk['links']['summary']}")]
+    return out
+
+
+def write_brief(root: Path) -> dict:
+    """Two-market brief at the Pages root from root/{metrics,signals}.json and root/de/... (both optional)."""
+    root = Path(root)
+    brief = {"generated_at": datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC"),
+             "markets": [_market_brief(root / sub, code, sub, label, cur) for code, sub, label, cur in BRIEF_MARKETS]}
+    lines = _brief_lines(brief)
+    md = {"h1": "# {}\n", "h2": "\n## {}\n", "p": "{}\n", "li": "- {}"}
+    (root / "brief.json").write_text(json.dumps(brief, indent=1, default=str))
+    (root / "brief.md").write_text("\n".join(md[k].format(t) for k, t in lines) + "\n")
+    body, in_list = "", False
+    for k, t in lines:
+        if (k == "li") != in_list:
+            body, in_list = body + ("<ul>" if k == "li" else "</ul>"), k == "li"
+        body += f"<{k}>{html.escape(t)}</{k}>"
+    body += "</ul>" if in_list else ""
+    (root / "brief.html").write_text(
+        '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" '
+        'content="width=device-width,initial-scale=1"><title>DriftRev daily brief</title></head>'
+        f'<body style="font-family:system-ui,sans-serif;max-width:60rem;margin:2rem auto;padding:0 1rem">{body}</body></html>')
+    return {m["market"]: m["status"] for m in brief["markets"]}
+
+
 if __name__ == "__main__":
-    print(json.dumps(build(), indent=2))
+    if sys.argv[1:2] == ["brief"]:
+        print(json.dumps(write_brief(Path(sys.argv[2] if len(sys.argv) > 2 else "pages")), indent=2))
+    else:
+        print(json.dumps(build(), indent=2))

@@ -151,3 +151,31 @@ def test_realised_vol_term():
     assert term.iloc[:60].isna().all()
     assert term.iloc[60:].notna().all()
     np.testing.assert_allclose(term.iloc[60:], expected, atol=1e-9, rtol=0)
+
+
+def test_last_closed_session_per_market_timezone():
+    """A run before the close (or delayed into the next morning) must not keep today's partial bar."""
+    de, us = config.MARKETS["de"], config.MARKETS["us"]
+    ts = lambda s: pd.Timestamp(s, tz="UTC")  # noqa: E731
+    # 07:52 UTC = 08:52 Berlin on Tuesday 2026-12-01: Xetra has not traded yet -> Monday is the newest close
+    assert prices.last_closed_session(de, ts("2026-12-01 07:52")) == pd.Timestamp("2026-11-30")
+    # 17:59 Berlin is inside the grace period; 18:00 Berlin counts the day as closed
+    assert prices.last_closed_session(de, ts("2026-12-01 16:59")) == pd.Timestamp("2026-11-30")
+    assert prices.last_closed_session(de, ts("2026-12-01 17:00")) == pd.Timestamp("2026-12-01")
+    # US: 03:30 UTC Tue = 22:30 ET Mon -> Monday closed; 20:00 UTC Tue = 15:00 ET Tue -> Tuesday still open
+    assert prices.last_closed_session(us, ts("2026-12-01 03:30")) == pd.Timestamp("2026-11-30")
+    assert prices.last_closed_session(us, ts("2026-12-01 20:00")) == pd.Timestamp("2026-11-30")
+
+
+def test_update_prices_drops_unclosed_bar(de_env, monkeypatch):
+    def fake_download(tickers, start, end=None):
+        return pd.DataFrame([
+            {"ticker": t, "date": pd.Timestamp(d), "open": 1.0, "high": 1.0, "low": 1.0, "close": 1.0,
+             "volume": 1.0, "dividends": 0.0, "splits": 0.0}
+            for t in tickers for d in ("2026-11-27", "2026-11-30", "2026-12-01")])
+
+    monkeypatch.setattr(prices, "_download", fake_download)
+    monkeypatch.setattr(prices, "last_closed_session", lambda market=None, now=None: pd.Timestamp("2026-11-30"))
+    prices.update_prices(["SAP.DE"])
+    stored = store.read_table("prices")
+    assert stored["date"].max() == pd.Timestamp("2026-11-30") and len(stored) == 2

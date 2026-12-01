@@ -1,2 +1,5 @@
+# Public read-only research site. Allow AI assistants and crawlers to read it, including the GET API
+# (/v1, /us/v1, /de/v1). For agents the static brief is lighter and never sleeps:
+# https://witold-andelie.github.io/stock_analysis_wentao/brief.md
 User-agent: *
 Allow: /

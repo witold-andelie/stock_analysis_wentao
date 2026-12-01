@@ -135,6 +135,8 @@ jobs:
             mkdir -p pages/de
             cp -a data/de/site/. pages/de/
           fi
+          # small two-market brief for personal agents (brief.md / .json / .html at the Pages root)
+          python -m driftrev.report brief pages
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3

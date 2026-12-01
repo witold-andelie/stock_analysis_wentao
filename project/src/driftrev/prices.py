@@ -21,6 +21,21 @@ log = logging.getLogger(__name__)
 PRICE_TABLE = "prices"
 MARKET_TABLE = "market"
 OVERLAP_DAYS = 7          # re-download a week so late vendor corrections are picked up
+CLOSE_GRACE = pd.Timedelta(minutes=30)  # closing auction + vendor latency after Market.close_time
+
+
+def last_closed_session(market: config.Market | None = None, now: pd.Timestamp | None = None) -> pd.Timestamp:
+    """Newest calendar date whose session has closed in the market's timezone (tz-naive, normalised).
+
+    Yahoo serves a bar for today before and during the session; a run that GitHub delays into the next
+    morning (e.g. the German run at 08:52 Berlin) must not treat that partial bar as the newest close.
+    """
+    market = market or config.MARKET
+    local = (now if now is not None else pd.Timestamp.now(tz="UTC")).tz_convert(market.timezone)
+    hh, mm = map(int, market.close_time.split(":"))
+    closed = local >= local.normalize() + pd.Timedelta(hours=hh, minutes=mm) + CLOSE_GRACE
+    day = local.normalize().tz_localize(None)
+    return day if closed else day - pd.Timedelta(days=1)
 
 
 def _download(tickers: list[str], start: str, end: str | None = None) -> pd.DataFrame:
@@ -71,6 +86,7 @@ def update_prices(tickers: list[str], table: str = PRICE_TABLE, batch: int = 80)
         groups.setdefault(start, []).append(t)
 
     written, failed, resplit = 0, [], []
+    cutoff = last_closed_session()
     for start, names in sorted(groups.items()):
         for chunk in _batched(names, batch):
             df = pd.DataFrame()
@@ -81,6 +97,8 @@ def update_prices(tickers: list[str], table: str = PRICE_TABLE, batch: int = 80)
                 except Exception as exc:  # yfinance raises a zoo of errors on throttling
                     log.warning("yfinance batch failed (%s), retry %d", exc, attempt + 1)
                     time.sleep(5 * (attempt + 1))
+            if not df.empty:
+                df = df[df["date"] <= cutoff]  # drop today's partial / pre-open bar
             got = set(df["ticker"]) if not df.empty else set()
             failed += [t for t in chunk if t not in got]
             if df.empty:
@@ -92,6 +110,7 @@ def update_prices(tickers: list[str], table: str = PRICE_TABLE, batch: int = 80)
                     resplit += split_names
                     df = df[~df["ticker"].isin(split_names)]
                     full = _download(split_names, config.START_DATE)
+                    full = full[full["date"] <= cutoff] if not full.empty else full
                     with store.connect() as con:
                         con.execute(f"delete from {table} where ticker in (select unnest(?))", [split_names])
                     df = pd.concat([df, full], ignore_index=True)

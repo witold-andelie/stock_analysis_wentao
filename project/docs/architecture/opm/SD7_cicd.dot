@@ -59,7 +59,7 @@ digraph SD7 {
   // processes
   p_int  [shape=ellipse, penwidth=2, label="Integrating (CI)\npytest · OPM render check ·\ncompose config · docker build"];
   p_del  [shape=ellipse, penwidth=2, label="Delivering (CD daily)\nrestore cache → pipeline --mode update\n[Sunday: --retrain] → report"];
-  p_rep  [shape=ellipse, fillcolor="#fff3b0", label="Reporting\n(driftrev.report: HTML + markdown)"];
+  p_rep  [shape=ellipse, fillcolor="#fff3b0", label="Reporting\n(driftrev.report: HTML + markdown\n+ two-market agent brief)"];
   p_pub  [shape=ellipse, fillcolor="#d1f0d1", label="Publishing Results\n(Pages deploy, job summary,\nupload-artifact)"];
   p_snap [shape=ellipse, fillcolor="#cfe2ff", label="Releasing Snapshot\n(weekly, replaces previous asset)"];
   p_hk   [shape=ellipse, label="Housekeeping Data Files\n(driftrev.housekeeping)"];

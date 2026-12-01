@@ -57,7 +57,9 @@ Status tags: ✅ implemented · 🟡 implemented with a known limitation · ⬜ 
 - **Loading Market Series** requires **Yahoo Finance** and affects **market**. ✅
 - **Loading Prices** requires **universe** and **Yahoo Finance** and affects **prices**. It downloads only from
   each ticker's last date minus 7 days. A split inside the new window triggers a full reload of that ticker.
-  Total return comes from stored dividends, not Yahoo's *Adj Close*, which rewrites history. ✅
+  Total return comes from stored dividends, not Yahoo's *Adj Close*, which rewrites history. Only **closed sessions**
+  are kept: a bar dated after the market's last close (its `close_time` + 30 min in its own timezone) is dropped, so a
+  run delayed into the next morning never stores a partial or pre-open bar as the newest session. ✅
 - **Loading Filings & EPS** requires **universe**, **SEC EDGAR**, **Contact User-Agent** and **Rate Limiters**,
   and affects **filings**, **eps_facts** and **edgar_fetch_log**. It skips CIKs refreshed less than 12 h ago,
   and older submission pages are cached forever. ✅
@@ -268,7 +270,8 @@ in **Run Artifacts** that expire, and in one rolling **Snapshot Release Asset**.
   retrains. Delivering occurs only if **Build Status** is *passing* on `main`. It requires **Repository
   Secrets** and **Public Data Providers**. It affects **Data Cache**: *missing* means a full bootstrap
   ingest, *fresh* means an incremental update. It invokes **Signalling Event Trades**. [OPS] ✅
-- **Reporting** (`driftrev.report`) yields the HTML and markdown results. **Publishing Results** yields
+- **Reporting** (`driftrev.report`) yields the HTML and markdown results, and a two-market **Agent Brief**
+  (`brief.md`, `brief.json`, `brief.html` at the site root, a few KB, always on) for personal agents. **Publishing Results** yields
   **Results Site** (GitHub Pages), **Job Summary** and a **Run Artifact** in state *retained* (30 days). [SIG/OPS] ✅
 - **Releasing Snapshot** (Sunday) replaces the single **Snapshot Release Asset** used by `--mode file`. [OPS] ✅
 - **Delivering German CD daily** (`daily_de.yml`, R7) runs `DRIFTREV_MARKET=de` at 17:30 UTC Monday to Friday (18:30 Berlin
@@ -296,7 +299,7 @@ in **Run Artifacts** that expire, and in one rolling **Snapshot Release Asset**.
   No data enters git or a public location: Run Artifacts stay behind the token. The image builds the web app in a
   node stage. Render runs the start command without a shell, so the port is fixed (`--port 10000`, `PORT=10000`).
   [OPS] ✅ (live at https://driftrev.onrender.com since 2026-11-29; both markets synced, data through 2026-11-27; pipeline runs,
-  orders and the portfolio answer 403)
+  orders and the portfolio answer 403). Its `robots.txt` allows crawlers and AI assistants.
 - **Operator** handles **Hosting Dashboard Mirror** (R5.1, `dashboard/app.py` on **Streamlit Community Cloud**), which
   requires the **GitHub Actions API** through the secret `DRIFTREV_GITHUB_TOKEN` and invokes **Syncing Serving
   Bundle** on the first visit and every few hours, independently of Render, so a second public URL keeps the results

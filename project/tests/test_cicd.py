@@ -1,7 +1,9 @@
 """CI/CD contract (OPM SD7): workflows exist, keep data out of git, and use config.Retention."""
 
+import os
 import re
 import subprocess
+import sys
 from pathlib import Path
 from textwrap import dedent
 
@@ -127,7 +129,14 @@ def test_pages_site_composed_from_both_markets(name, own, other, markets, tmp_pa
         (site / "assets").mkdir(parents=True)
         (site / "index.html").write_text(market)
         (site / "assets" / "report.css").write_text(f"{market} styles")
-    subprocess.run(["bash", "-e", "-o", "pipefail", "-c", script], cwd=project, check=True)
+    # the job's `python` (setup-python + pip install): this interpreter with the package on the path
+    shim = tmp_path / "bin" / "python"
+    shim.parent.mkdir()
+    shim.write_text(f'#!/bin/sh\nexec "{sys.executable}" "$@"\n')
+    shim.chmod(0o755)
+    env = {**os.environ, "PATH": f"{shim.parent}:{os.environ['PATH']}", "PYTHONPATH": str(PROJECT / "src")}
+    subprocess.run(["bash", "-e", "-o", "pipefail", "-c", script], cwd=project, check=True, env=env)
+    assert (project / "pages" / "brief.md").exists() and (project / "pages" / "brief.json").exists()
     for market, target in (("us", project / "pages"), ("de", project / "pages" / "de")):
         if market in markets:
             assert (target / "index.html").read_text() == market
@@ -190,3 +199,44 @@ def test_daily_workflows_create_data_dir_before_tee():
         tee = text.index("| tee ")
         mk = text.rfind(f"mkdir -p {folder}", 0, tee)
         assert mk != -1, f"{name}: mkdir -p {folder} must precede the tee of the pipeline output"
+
+
+def test_agent_brief_two_markets(tmp_path):
+    """Pages root gets a small brief for both markets; a signal-free day and a missing market are explicit."""
+    import json as _json
+
+    from driftrev import report
+
+    def market(sub, through, rows, state="elevated"):
+        d = tmp_path / sub
+        d.mkdir(parents=True, exist_ok=True)
+        (d / "metrics.json").write_text(_json.dumps({
+            "data_through": through, "generated_at": "x", "regime": {"state": state, "points": 2},
+            "model": {"name": "rf", "threshold": 0.54, "test_auc": 0.544, "test_base_rate": 0.388}}))
+        (d / "signals.json").write_text(_json.dumps(rows))
+
+    row = lambda t, p, tier: {"date": "2026-11-27", "ticker": t, "company": t, "event_family": "momentum_breakout",  # noqa: E731
+                              "tier": tier, "prob": p, "expected_net_return": 0.006, "entry_ref_price": 46.06,
+                              "stop_loss_price": 40.53, "take_profit_price": 62.66, "exit_by_date": "2026-12-10"}
+    market("", "2026-11-27", [row("FOUR", 0.49, "SKIP"), row("KSS", 0.45, "SKIP"), row("DFH", 0.48, "SKIP"),
+                              row("ASO", 0.43, "SKIP"), row("OLD", 0.9, "BUY") | {"date": "2026-11-20"}])
+    market("de", "2026-11-27", [], state="stressed")
+    assert report.write_brief(tmp_path) == {"us": "ok", "de": "ok"}
+    brief = _json.loads((tmp_path / "brief.json").read_text())
+    us, de = brief["markets"]
+    assert us["n_events"] == 4 and us["rated"] == []  # the BUY row is from an older session
+    assert [r["ticker"] for r in us["top_by_prob"]] == ["FOUR", "DFH", "KSS"]
+    assert de["n_events"] == 0 and de["regime"]["no_new_positions"] is True
+    md = (tmp_path / "brief.md").read_text()
+    assert "No event reached WATCH" in md and "No earnings release, crash day or breakout qualified" in md
+    assert "opens no new positions" in md and len(md) < 4000
+    assert "<ul><li>FOUR" in (tmp_path / "brief.html").read_text()
+    (tmp_path / "de" / "metrics.json").unlink()
+    assert report.write_brief(tmp_path)["de"] == "missing"
+
+
+def test_pages_compose_writes_brief_and_robots_allow():
+    for wf in ("daily.yml", "daily_de.yml"):
+        assert "python -m driftrev.report brief pages" in (PROJECT.parent / ".github" / "workflows" / wf).read_text()
+    robots = (PROJECT / "web" / "public" / "robots.txt").read_text()
+    assert "Allow: /" in robots and "Disallow: /" not in robots
