@@ -39,6 +39,16 @@ STATE = "bundle.json"
 ALLOWED = ("*.parquet", "metrics.json", "run_log.jsonl")
 _THREAD: threading.Thread | None = None
 _LOCK = threading.Lock()
+_INITIAL = threading.Event()  # set when the first sync after startup has finished, whatever its outcome
+
+
+def initial_sync_done() -> bool:
+    return _INITIAL.is_set()
+
+
+def wait_for_initial_sync(timeout: float) -> bool:
+    """Block up to `timeout` seconds for the first sync; True if it finished."""
+    return _INITIAL.wait(timeout)
 
 
 def _settings() -> config.Serving:
@@ -171,8 +181,11 @@ def start_background_sync(interval_hours: float | None = None) -> threading.Thre
 
         def loop() -> None:
             while True:
-                for rep in sync_all():
-                    log.info("bundle sync: %s", rep)  # reports never contain the token
+                try:
+                    for rep in sync_all():
+                        log.info("bundle sync: %s", rep)  # reports never contain the token
+                finally:
+                    _INITIAL.set()
                 time.sleep(max(hours, 0.01) * 3600)
 
         _THREAD = threading.Thread(target=loop, name="driftrev-bundle-sync", daemon=True)

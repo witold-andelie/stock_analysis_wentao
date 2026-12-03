@@ -11,11 +11,17 @@ R5.1 read-only hosting (one process, both markets):
 * `DRIFTREV_READ_ONLY=true`: pipeline runs, order preview/submit and portfolio answer 403.
 * `DRIFTREV_WEB_DIR=<vite dist>`: `uvicorn driftrev.api:asgi` also serves the web app (SPA fallback to index.html).
 * `DRIFTREV_BUNDLE_SYNC=true`: on startup, a background thread syncs the newest Run Artifacts (`driftrev.bundle`).
+  Startup waits for the first sync (bounded) before the port opens, data routes answer 503 + Retry-After while a
+  market's store is still empty (never a 200 placeholder), and each request is logged with its User-Agent
+  (`DRIFTREV_ACCESS_LOG=true` enables that log without bundle sync).
 """
 
 from __future__ import annotations
 
+import asyncio
+import logging
 import os
+import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Literal
@@ -27,6 +33,7 @@ from starlette.responses import FileResponse, PlainTextResponse
 from . import artifacts, config, security, service
 from .service import ServiceError
 
+log = logging.getLogger("uvicorn.error")  # uvicorn's configured logger: lines reach the host's log stream
 MARKET_PREFIXES = (("/us", "us"), ("/de", "de"))
 API_PATHS = ("/v1", "/health", "/docs", "/redoc", "/openapi.json")
 
@@ -41,6 +48,11 @@ async def _lifespan(_app: FastAPI):
         from . import bundle
 
         bundle.start_background_sync()
+        # the port opens after the lifespan startup: hold it until the first sync has filled the stores
+        # (bounded), so a request that woke the instance gets real data, not an empty store
+        wait = config.SETTINGS.serving.initial_sync_wait_s
+        if not await asyncio.to_thread(bundle.wait_for_initial_sync, wait):
+            log.warning("bundle sync still running after %.0f s; serving 503 until it finishes", wait)
     yield
 
 
@@ -108,6 +120,30 @@ def refuse_if_read_only() -> None:
 
 AUTH = [Depends(require_auth)]
 READ = [Depends(require_read_auth)]
+STATIC_BRIEF = "https://witold-andelie.github.io/stock_analysis_wentao/brief.md"
+
+
+def _hosted_status() -> str | None:
+    """Hosted (bundle-synced) deployment with an empty store: 'syncing' or 'unavailable'; else None."""
+    if not _flag("DRIFTREV_BUNDLE_SYNC") or (artifacts.artifacts_dir() / artifacts.METRICS).exists():
+        return None
+    from . import bundle
+
+    return "unavailable" if bundle.initial_sync_done() else "syncing"
+
+
+def require_synced_data() -> None:
+    """On a hosted instance an empty store means 'not synced yet', never 'no events': answer 503, not a placeholder."""
+    state = _hosted_status()
+    if state == "syncing":
+        raise HTTPException(503, "Warming up: downloading the newest daily results. Retry in about 30 seconds.",
+                            headers={"Retry-After": "30"})
+    if state == "unavailable":
+        raise HTTPException(503, f"Results are temporarily unavailable on this host. Retry later, or read the static "
+                                 f"brief: {STATIC_BRIEF}", headers={"Retry-After": "300"})
+
+
+DATA = [*READ, Depends(require_synced_data)]
 WRITE = [Depends(refuse_if_read_only), Depends(require_auth)]
 
 
@@ -128,7 +164,11 @@ class SubmitRequest(BaseModel):
 @app.get("/health", operation_id="health", summary="Service health (public)",
          description="Public liveness check: data_through, which artifacts exist, last pipeline run status.")
 def health():
-    return service.health()
+    h = service.health()
+    if state := _hosted_status():
+        h |= {"status": state, "message": "Warming up: downloading the newest daily results." if state == "syncing"
+              else f"Results are temporarily unavailable on this host; static brief: {STATIC_BRIEF}"}
+    return h
 
 
 @app.get("/v1/markets", operation_id="list_markets", summary="Markets served (public)",
@@ -138,14 +178,14 @@ def markets():
     out = []
     for prefix, code in MARKET_PREFIXES:
         with artifacts.use_market(code):
-            h = service.health()
+            h = health()
         m = config.MARKETS[code]
         out.append({"code": code, "name": m.name, "currency": m.currency, "prefix": prefix, "status": h["status"],
                     "data_through": h["data_through"], "generated_at": h["generated_at"]})
     return {"markets": out}
 
 
-@app.get("/v1/signals/latest", dependencies=READ, operation_id="get_latest_signals",
+@app.get("/v1/signals/latest", dependencies=DATA, operation_id="get_latest_signals",
          summary="Latest actionable signals",
          description="Newest signals ranked by probability, with market regime and a plain-English summary to relay.")
 def latest_signals(min_prob: float | None = Query(None, ge=0, le=1, description="Minimum probability."),
@@ -155,7 +195,7 @@ def latest_signals(min_prob: float | None = Query(None, ge=0, le=1, description=
     return _run(service.latest_signals, min_prob, tier, event_family, limit)
 
 
-@app.get("/v1/events/recent", dependencies=READ, operation_id="get_recent_events",
+@app.get("/v1/events/recent", dependencies=DATA, operation_id="get_recent_events",
          summary="Recent events with probabilities",
          description="Earnings and crash-day events of the last N days with model probabilities.")
 def recent_events(days: int = Query(30, ge=1, le=365), ticker: str | None = None,
@@ -164,38 +204,38 @@ def recent_events(days: int = Query(30, ge=1, le=365), ticker: str | None = None
     return _run(service.recent_events, days, ticker, event_family, limit)
 
 
-@app.get("/v1/tickers/{ticker}", dependencies=READ, operation_id="get_ticker",
+@app.get("/v1/tickers/{ticker}", dependencies=DATA, operation_id="get_ticker",
          summary="Ticker detail",
          description="Universe info, last ~60 daily bars, recent events/signals and any open signal for a ticker.")
 def ticker(ticker: str):
     return _run(service.ticker_info, ticker)
 
 
-@app.get("/v1/backtest/summary", dependencies=READ, operation_id="get_backtest_summary",
+@app.get("/v1/backtest/summary", dependencies=DATA, operation_id="get_backtest_summary",
          summary="Backtest metrics", description="Out-of-sample strategy metrics (CAGR, Sharpe, max drawdown) vs benchmarks.")
 def backtest_summary():
     return _run(service.backtest_summary)
 
 
-@app.get("/v1/backtest/trades", dependencies=READ, operation_id="get_backtest_trades",
+@app.get("/v1/backtest/trades", dependencies=DATA, operation_id="get_backtest_trades",
          summary="Backtest trades", description="Simulated trades, newest first.")
 def backtest_trades(strategy: str | None = None, limit: int = Query(100, ge=1, le=5000)):
     return _run(service.backtest_trades, strategy, limit)
 
 
-@app.get("/v1/backtest/equity", dependencies=READ, operation_id="get_backtest_equity",
+@app.get("/v1/backtest/equity", dependencies=DATA, operation_id="get_backtest_equity",
          summary="Backtest equity curves", description="Equity per strategy; weekly downsampled by default.")
 def backtest_equity(strategy: str | None = None, weekly: bool = True):
     return _run(service.backtest_equity, strategy, weekly)
 
 
-@app.get("/v1/model", dependencies=READ, operation_id="get_model_info",
+@app.get("/v1/model", dependencies=DATA, operation_id="get_model_info",
          summary="Model info", description="Model metrics, top feature importances and precision breakdown by dimension.")
 def model(top_n: int = Query(15, ge=1, le=100), dimension: str | None = Query(None, description="Filter breakdown, e.g. 'event_family'.")):
     return _run(service.model_info, top_n, dimension)
 
 
-@app.get("/v1/research", dependencies=READ, operation_id="get_research",
+@app.get("/v1/research", dependencies=DATA, operation_id="get_research",
          summary="Research tables",
          description="Without `table`: list available research tables plus the walk-forward and strategy-guide verdict blocks. "
                      "With `table` (model_comparison, composition, walkforward, holding_period, uniquely_correct, guide_arms, "
@@ -205,7 +245,7 @@ def research(table: str | None = Query(None, description="Table name; omit to li
     return _run(service.research, table, limit)
 
 
-@app.get("/v1/regime", dependencies=READ, operation_id="get_regime",
+@app.get("/v1/regime", dependencies=DATA, operation_id="get_regime",
          summary="Market regime", description="Fragility monitor state (NORMAL/ELEVATED/STRESSED) and its triggers.")
 def regime():
     return _run(service.regime)
@@ -224,7 +264,7 @@ def job(job_id: str):
     return _run(service.job_status, job_id)
 
 
-@app.get("/v1/runs", dependencies=READ, operation_id="get_runs",
+@app.get("/v1/runs", dependencies=DATA, operation_id="get_runs",
          summary="Pipeline run log", description="Recent pipeline runs from the run log.")
 def runs(limit: int = Query(20, ge=1, le=200)):
     return _run(service.runs, limit)
@@ -302,12 +342,42 @@ class WebFiles:
         await resp(scope, receive, send)
 
 
+class AccessLog:
+    """One line per request (not /health): method, path with query, status, duration and User-Agent, so the
+    operator can tell which agent (ChatGPT-User, Grok, a browser) reached the service. No IP addresses."""
+
+    def __init__(self, inner):
+        self.inner = inner
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http" or scope.get("path") == "/health":
+            await self.inner(scope, receive, send)
+            return
+        start, status = time.perf_counter(), {"code": 0}
+
+        async def _send(message):
+            if message["type"] == "http.response.start":
+                status["code"] = message["status"]
+            await send(message)
+
+        try:
+            await self.inner(scope, receive, _send)
+        finally:
+            headers = dict(scope.get("headers") or [])
+            ua = headers.get(b"user-agent", b"-").decode("latin-1").replace('"', "'")[:200]
+            qs = scope.get("query_string", b"").decode("latin-1")[:200]
+            log.info('access %s %s%s %d %.0fms ua="%s"', scope.get("method"), scope.get("path"),
+                     f"?{qs}" if qs else "", status["code"], (time.perf_counter() - start) * 1000, ua)
+
+
 def build_asgi(web_dir: str | Path | None = None):
-    """The API, wrapped in WebFiles when `web_dir` (or DRIFTREV_WEB_DIR) holds an index.html."""
+    """The API, wrapped in WebFiles when `web_dir` (or DRIFTREV_WEB_DIR) holds an index.html, and in AccessLog
+    on a hosted instance (DRIFTREV_BUNDLE_SYNC or DRIFTREV_ACCESS_LOG)."""
     raw = web_dir if web_dir is not None else os.environ.get("DRIFTREV_WEB_DIR", "")
-    if raw and (Path(raw) / "index.html").is_file():
-        return WebFiles(app, Path(raw))
-    return app
+    inner = WebFiles(app, Path(raw)) if raw and (Path(raw) / "index.html").is_file() else app
+    if _flag("DRIFTREV_BUNDLE_SYNC") or _flag("DRIFTREV_ACCESS_LOG"):
+        return AccessLog(inner)
+    return inner
 
 
 asgi = build_asgi()

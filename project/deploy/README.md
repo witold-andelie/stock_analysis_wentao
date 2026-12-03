@@ -22,6 +22,13 @@ After the first publish, make the GHCR package public (or give the platform a pu
 4. Open the service URL. The first request after an idle period wakes the instance (about a minute); the
    newest artifacts are then synced in the background (`/v1/markets` shows `status: ok` per market).
 
+After an idle period the instance wakes with an empty store: startup waits (up to 45 s) for the first sync before
+the port opens, and a data route that still finds an empty store answers **503 with `Retry-After`** (`/health` and
+`/v1/markets` show `syncing`), never an empty 200 that reads like a day without events. Each request is logged with
+its User-Agent (`render logs -r <service id> --text access`), without IP addresses, so you can see which agent
+(ChatGPT-User, Grok, a browser) reached the service. Personal agents should read the static brief on GitHub Pages
+(`brief.md`), which never sleeps.
+
 What is public there: the web app and the GET read routes (signals, events, ticker detail with ~60 daily bars,
 backtests, model, research, regime, run log). Pipeline runs, orders and the portfolio answer 403.
 

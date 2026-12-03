@@ -262,3 +262,77 @@ def test_bundle_sync_market_states(two_markets, monkeypatch):
     monkeypatch.setattr(bundle, "sync_market", boom)
     reps = bundle.sync_all()
     assert [r["market"] for r in reps] == ["us", "de"] and all("RuntimeError: down" == r["error"] for r in reps)
+
+
+# ---------------------------------------------------------------- warm-up after a cold start (2026-12-03)
+def test_hosted_empty_store_answers_503_not_placeholder(two_markets, monkeypatch):
+    """A free instance wakes with an empty store: data routes say 'retry', /health and /v1/markets say 'syncing'."""
+    import threading
+
+    monkeypatch.setenv("DRIFTREV_BUNDLE_SYNC", "true")
+    monkeypatch.setenv("DRIFTREV_PUBLIC_READ", "true")
+    monkeypatch.setattr(bundle, "_INITIAL", threading.Event())
+    for f in two_markets["us"].iterdir():
+        f.unlink()  # the US store is still empty, the German one is synced
+    c = TestClient(api.app)
+    r = c.get("/us/v1/signals/latest")
+    assert r.status_code == 503 and r.headers["Retry-After"] == "30" and "Warming up" in r.json()["detail"]
+    assert c.get("/de/v1/signals/latest").status_code == 200
+    assert c.get("/v1/agent/tools").status_code == 200  # needs no data
+    h = c.get("/health")
+    assert h.status_code == 200 and h.json()["status"] == "syncing"  # Render's health check must keep passing
+    assert {m["code"]: m["status"] for m in c.get("/v1/markets").json()["markets"]} == {"us": "syncing", "de": "ok"}
+    bundle._INITIAL.set()  # first sync finished but the store is still empty: unavailable, point at the static brief
+    r = c.get("/us/v1/regime")
+    assert r.status_code == 503 and r.headers["Retry-After"] == "300" and "brief.md" in r.json()["detail"]
+    assert c.get("/health").json()["status"] == "unavailable"
+    monkeypatch.delenv("DRIFTREV_BUNDLE_SYNC")  # local/dev: an empty store keeps the 'run the pipeline' answer
+    assert c.get("/us/v1/signals/latest").status_code == 200
+
+
+def test_startup_waits_for_first_sync(two_markets, monkeypatch):
+    """The port opens only after the first sync (bounded), so the request that woke the instance gets data."""
+    import threading
+    import time
+
+    monkeypatch.setenv("DRIFTREV_BUNDLE_SYNC", "true")
+    monkeypatch.setattr(bundle, "_INITIAL", threading.Event())
+    monkeypatch.setattr(bundle, "_THREAD", None)
+    calls = []
+
+    def slow_sync():
+        time.sleep(0.3)
+        calls.append(time.monotonic())
+        return [{"market": "us", "skipped": True}, {"market": "de", "skipped": True}]
+
+    monkeypatch.setattr(bundle, "sync_all", slow_sync)
+    monkeypatch.setattr(bundle, "_settings", lambda: config.Serving(bundle_refresh_hours=1000))
+    t0 = time.monotonic()
+    with TestClient(api.app):
+        assert calls and calls[0] >= t0 + 0.3 and bundle.initial_sync_done()
+    # a sync that outlives the bound does not block startup forever
+    monkeypatch.setattr(bundle, "_INITIAL", threading.Event())
+    monkeypatch.setattr(bundle, "_THREAD", None)
+    monkeypatch.setattr(bundle, "sync_all", lambda: time.sleep(5) or [])
+    monkeypatch.setattr(config, "SETTINGS", config.dataclasses.replace(
+        config.SETTINGS, serving=config.Serving(initial_sync_wait_s=0.2)))
+    t0 = time.monotonic()
+    with TestClient(api.app):
+        assert time.monotonic() - t0 < 3 and not bundle.initial_sync_done()
+
+
+def test_access_log_records_user_agent(two_markets, monkeypatch, caplog):
+    import logging
+
+    monkeypatch.setenv("DRIFTREV_ACCESS_LOG", "true")
+    monkeypatch.setenv("DRIFTREV_PUBLIC_READ", "true")
+    c = TestClient(api.build_asgi(""))
+    ua = "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; ChatGPT-User/1.0; +https://openai.com/bot"
+    with caplog.at_level(logging.INFO, logger="uvicorn.error"):
+        c.get("/de/v1/signals/latest?limit=3&probe=x1", headers={"User-Agent": ua})
+        c.get("/health", headers={"User-Agent": ua})
+    lines = [r.getMessage() for r in caplog.records if r.getMessage().startswith("access ")]
+    assert len(lines) == 1  # /health (Render's own checks every 5 s) is not logged
+    assert lines[0].startswith("access GET /de/v1/signals/latest?limit=3&probe=x1 200 ") and "ChatGPT-User/1.0" in lines[0]
+    monkeypatch.delenv("DRIFTREV_ACCESS_LOG")
+    assert api.build_asgi("") is api.app  # off unless hosted or asked for

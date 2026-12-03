@@ -300,6 +300,11 @@ in **Run Artifacts** that expire, and in one rolling **Snapshot Release Asset**.
   node stage. Render runs the start command without a shell, so the port is fixed (`--port 10000`, `PORT=10000`).
   [OPS] ✅ (live at https://driftrev.onrender.com since 2026-11-29; both markets synced, data through 2026-11-27; pipeline runs,
   orders and the portfolio answer 403). Its `robots.txt` allows crawlers and AI assistants.
+  **Warm-up** (2026-12-03): a free instance wakes with an empty store, so startup waits for the first **Syncing
+  Serving Bundle** (bounded, `Serving.initial_sync_wait_s`) before the port opens; a data route that still finds an
+  empty store answers **503 with Retry-After** (`syncing` / `unavailable` in `/health` and `/v1/markets`) instead of a
+  200 placeholder that reads like a day without events. An **Access Log** line per request (method, path, status,
+  duration, User-Agent; no IP addresses) lets the operator tell which agent reached the service. [OPS] ✅
 - **Operator** handles **Hosting Dashboard Mirror** (R5.1, `dashboard/app.py` on **Streamlit Community Cloud**), which
   requires the **GitHub Actions API** through the secret `DRIFTREV_GITHUB_TOKEN` and invokes **Syncing Serving
   Bundle** on the first visit and every few hours, independently of Render, so a second public URL keeps the results

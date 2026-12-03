@@ -402,6 +402,7 @@ class Serving:
     bundle_timeout_s: float = 60.0
     bundle_max_bytes: int = 200_000_000
     bundle_list_pages: int = 3          # GitHub artifacts list pages of 100 to scan
+    initial_sync_wait_s: float = 45.0   # startup waits this long for the first sync before the port opens
 
 
 @dataclass(frozen=True)
