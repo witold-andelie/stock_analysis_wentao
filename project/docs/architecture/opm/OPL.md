@@ -271,7 +271,13 @@ in **Run Artifacts** that expire, and in one rolling **Snapshot Release Asset**.
   Secrets** and **Public Data Providers**. It affects **Data Cache**: *missing* means a full bootstrap
   ingest, *fresh* means an incremental update. It invokes **Signalling Event Trades**. [OPS] ✅
 - **Reporting** (`driftrev.report`) yields the HTML and markdown results, and a two-market **Agent Brief**
-  (`brief.md`, `brief.json`, `brief.html` at the site root, a few KB, always on) for personal agents. **Publishing Results** yields
+  (`brief.md`, `brief.json`, `brief.html` at the site root, a few KB, always on) for personal agents.
+  **Emailing Brief** (`driftrev.mailer`, standard library only) requires the **Agent Brief** and an **SMTP Server**
+  (secrets `SMTP_USER`, `SMTP_PASSWORD`, `BRIEF_EMAIL_TO`; recipients never enter the repository) and yields a
+  **Brief Email** in Chinese after each daily run, only when that run's market reached a new session (compared with
+  the brief still deployed on Pages). It replaces fetching for agents whose web tool refuses new URLs (ChatGPT,
+  2026-12-03). Without the secrets it is skipped. [OPS] ⬜ (code ✅; first email pending the SMTP secrets)
+  **Publishing Results** yields
   **Results Site** (GitHub Pages), **Job Summary** and a **Run Artifact** in state *retained* (30 days). [SIG/OPS] ✅
 - **Releasing Snapshot** (Sunday) replaces the single **Snapshot Release Asset** used by `--mode file`. [OPS] ✅
 - **Delivering German CD daily** (`daily_de.yml`, R7) runs `DRIFTREV_MARKET=de` at 17:30 UTC Monday to Friday (18:30 Berlin

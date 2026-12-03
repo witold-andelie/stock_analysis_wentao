@@ -382,8 +382,9 @@ python -m driftrev.filing_text ingest --max-seconds 1800  # continue the resumab
 
 | Workflow | Trigger | What it does |
 |---|---|---|
-| `ci.yml` | push / PR on `project/**` | ruff lint, pytest (279 tests: API, core invariants, audit, retention, CI contract, dashboard render), every OPM diagram renders and has an OPL section, notebooks valid, web app vitest + production build, `docker compose config`, `docker build` + import check |
-| `daily.yml` | 22:30 ET Mon–Fri; Sunday retrain; manual | restore the warehouse from the Actions cache → `pipeline --mode update` → job summary, **GitHub Pages results site** (`index.html` with an SVG equity chart, `signals.json`, `metrics.json`), run artifact (30-day expiry), save cache, optional Telegram/webhook push; Sunday: snapshot Release asset |
+| `ci.yml` | push / PR on `project/**` | ruff lint, pytest (286 tests: API, core invariants, audit, retention, CI contract, dashboard render), every OPM diagram renders and has an OPL section, notebooks valid, web app vitest + production build, `docker compose config`, `docker build` + import check |
+| `daily.yml` | 22:30 ET Mon–Fri; Sunday retrain; manual | restore the warehouse from the Actions cache → `pipeline --mode update` → job summary, **GitHub Pages results site** (`index.html` with an SVG equity chart, `signals.json`, `metrics.json`), run artifact (30-day expiry), save cache, optional Telegram/webhook push, **brief email** when the market reached a new session; Sunday: snapshot Release asset |
+| `brief_email.yml` | manual | email the brief that is live on Pages now (test the SMTP secrets, resend); `dry_run` prints it instead |
 | `image.yml` | push on `project/**`; manual | build and push `ghcr.io/<owner>/driftrev` (`latest`, `sha-*`), then pull and check `/health` |
 | `cleanup.yml` | weekly; manual (dry-run) | delete Actions caches > 3 days (keeping the newest), artifacts and workflow runs > 30 days, and old snapshot assets |
 
@@ -400,6 +401,12 @@ python -m driftrev.filing_text ingest --max-seconds 1800  # continue the resumab
 `SEC_USER_AGENT` = `"Your Name your@email"`; `TELEGRAM_BOT_TOKEN` / `TELEGRAM_CHAT_ID` /
 `DRIFTREV_WEBHOOK_URL` are optional. The first run with an empty cache bootstraps the full history
 (1–2 hours).
+
+**Daily brief by email (optional):** after each daily run, `driftrev.mailer` emails the two-market brief in
+Chinese, only when that run's market reached a new session. Personal agents whose web tool refuses new URLs
+(ChatGPT's does) get the results pushed instead of fetching them. Secrets: `SMTP_USER` (sending account),
+`SMTP_PASSWORD` (its app password; Gmail: Google Account → Security → App passwords), `BRIEF_EMAIL_TO`
+(comma-separated recipients). Addresses live only in the secrets, never in the repository.
 
 ## 10. Agent interface, notifications, broker and dashboard
 
@@ -467,7 +474,7 @@ python -m driftrev.pipeline --mode update --retrain --tune
 DRIFTREV_SNAPSHOT_URL=https://github.com/witold-andelie/stock_analysis_wentao/releases/download/data-snapshot/driftrev_snapshot.zip \
   python -m driftrev.pipeline --mode file --retrain
 
-python -m pytest tests -q && ruff check .                   # 279 tests, lint
+python -m pytest tests -q && ruff check .                   # 286 tests, lint
 jupyter notebook notebooks/                                 # 00 … 06, executed with outputs (06 needs data/de)
 
 # Docker: api :8000, mcp :8001, dashboard :8501, scheduler. Set DRIFTREV_API_TOKEN in .env first.
@@ -505,7 +512,7 @@ project/
                   signals · pipeline · artifacts · report · housekeeping · notify                                      (signalling + ops)
                   api · service · security · mcp_server · agent_tools · broker · scheduler · bundle                    (serving / execution)
   notebooks/      00 end-to-end · 01 data & EDA · 02 modeling · 03 simulation & analysis · 04 rolling-window guide · 05 research improvements · 06 German extension
-  web/ (React read-only app)  dashboard/  agent/  deploy/  docs/architecture/opm/  docs/REPRODUCIBILITY_AUDIT.md  scripts/  tests/ (279)
+  web/ (React read-only app)  dashboard/  agent/  deploy/  docs/architecture/opm/  docs/REPRODUCIBILITY_AUDIT.md  scripts/  tests/ (286)
   Dockerfile · docker-compose.yml · requirements{,-runtime,-dev}.txt · ruff.toml · .env.example
 ../.github/workflows/   ci.yml · daily.yml · daily_de.yml · image.yml · cleanup.yml
 ```
@@ -569,7 +576,7 @@ project/
 | Cron re-run for the latest data | `run_daily.sh`, `crontab.example`, scheduler container, `daily.yml`; market-aware scheduler for Germany, no German daily CD job yet (§15) |
 | Two regimes (file vs download) | US: `--mode file` / `--mode update`; DE: `--mode warehouse` / `--mode update`, no `file` mode (§15) |
 | Incremental loading with storage outside GitHub | DuckDB warehouse, Actions cache, Release snapshot; separate German data directory (§15) |
-| Bonus: code design | OPM model, module boundaries, shared multi-market pipeline, 279 tests, ruff, CI, independent audit |
+| Bonus: code design | OPM model, module boundaries, shared multi-market pipeline, 286 tests, ruff, CI, independent audit |
 | Bonus: broker API | `broker.py` (Alpaca paper, GTC brackets, order guard); `broker_ibkr.py` (IBKR paper by default, offline-tested only; §15) |
 | Bonus: monitoring | dashboard, GitHub Pages site, Telegram/webhook notifications, REST/MCP agent interface |
 | Bonus: containerization | Dockerfile + docker-compose (4 services), GHCR image |

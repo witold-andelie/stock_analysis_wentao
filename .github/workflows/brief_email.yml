@@ -1,0 +1,35 @@
+# OPM SD7 · Emailing Brief (R5.1 push channel), manual: send the brief that is live on GitHub Pages now.
+# Use it to test the SMTP secrets or to resend. The daily workflows send automatically after each run.
+name: brief-email
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Print the email in the log instead of sending it"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: project
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # driftrev.mailer uses the standard library only: no install step
+      - name: Email the live brief
+        env:
+          PYTHONPATH: src
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+          BRIEF_EMAIL_TO: ${{ secrets.BRIEF_EMAIL_TO }}
+        run: python -m driftrev.mailer https://witold-andelie.github.io/stock_analysis_wentao/brief.json --force ${{ inputs.dry_run && '--dry-run' || '' }}

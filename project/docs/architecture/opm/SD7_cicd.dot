@@ -77,6 +77,11 @@ digraph SD7 {
   p_del -> p_sig [style=dashed, label="invokes"];
   p_sig -> p_rep [style=dashed]; p_rep -> p_pub [style=dashed];
   p_pub -> site; p_pub -> summ; p_pub -> runart [label="retained (30 d)"];
+  // R5.1 push channel: email the brief instead of letting an agent fetch it (dotted until the SMTP secrets are set)
+  smtp   [shape=box, style="filled,dashed", fillcolor="#ffffff", label="SMTP Server\n(secrets SMTP_USER, SMTP_PASSWORD,\nBRIEF_EMAIL_TO)"];
+  mail   [shape=box, style="filled,dotted", fillcolor="#f2f2f2", label="Brief Email\n(Chinese, both markets)"];
+  p_mail [shape=ellipse, style="filled,dotted", fillcolor="#f2f2f2", label="Emailing Brief\n(driftrev.mailer; only when the run's\nmarket has a new session)"];
+  p_rep -> p_mail [style=dashed, label="brief.json"]; smtp -> p_mail [arrowhead=odot]; p_mail -> mail;
   p_del -> p_snap [style=dashed, label="[Sunday]"]; p_snap -> snap [dir=both];
   p_del -> p_hk [style=dashed, label="[after publish]"];
   policy -> p_hk [arrowhead=odot]; p_hk -> local [dir=both, label="current → deleted"];

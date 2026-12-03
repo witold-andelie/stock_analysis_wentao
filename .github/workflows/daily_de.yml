@@ -144,6 +144,16 @@ jobs:
           path: project/pages
           retention-days: 7
 
+      # R5.1 push channel: email the brief, but only when this run's market reached a new session (the brief
+      # still deployed on Pages is the previous one). Skipped without the SMTP secrets; never fails the run.
+      - name: Email the brief
+        continue-on-error: true
+        env:
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+          BRIEF_EMAIL_TO: ${{ secrets.BRIEF_EMAIL_TO }}
+        run: python -m driftrev.mailer pages/brief.json --market de --previous https://witold-andelie.github.io/stock_analysis_wentao/brief.json
+
   deploy-pages:
     needs: run
     runs-on: ubuntu-latest
