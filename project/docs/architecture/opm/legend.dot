@@ -61,7 +61,7 @@ digraph legend {
     o_res  [shape=box, fillcolor="#ffe0b3", label="Research\nmodels · simulate\nanalysis"];
     o_sig  [shape=box, fillcolor="#fff3b0", label="Signalling\nsignals · pipeline\nartifacts"];
     o_srv  [shape=box, fillcolor="#d1f0d1", label="Serving\napi · mcp_server · service\nagent_tools · dashboard"];
-    o_brk  [shape=box, fillcolor="#ead7ff", label="Execution & ops\nbroker · scheduler\nDocker · cron"];
+    o_brk  [shape=box, fillcolor="#ead7ff", label="Execution & ops\nbroker · scheduler · mailer\nDocker · cron"];
     o_plan [shape=box, style="filled,dotted", fillcolor="#f2f2f2", label="PLANNED\n(not implemented yet)"];
   }
 }

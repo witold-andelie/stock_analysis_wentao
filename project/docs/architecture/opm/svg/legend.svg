@@ -341,9 +341,9 @@
 <!-- o_brk -->
 <g id="node35" class="node">
 <title>o_brk</title>
-<polygon fill="#ead7ff" stroke="black" points="175.25,-1448.88 81.25,-1448.88 81.25,-1407.12 175.25,-1407.12 175.25,-1448.88"/>
+<polygon fill="#ead7ff" stroke="black" points="192.88,-1448.88 63.62,-1448.88 63.62,-1407.12 192.88,-1407.12 192.88,-1448.88"/>
 <text xml:space="preserve" text-anchor="middle" x="128.25" y="-1435.38" font-family="Helvetica,sans-Serif" font-size="10.00">Execution &amp; ops</text>
-<text xml:space="preserve" text-anchor="middle" x="128.25" y="-1424.12" font-family="Helvetica,sans-Serif" font-size="10.00">broker · scheduler</text>
+<text xml:space="preserve" text-anchor="middle" x="128.25" y="-1424.12" font-family="Helvetica,sans-Serif" font-size="10.00">broker · scheduler · mailer</text>
 <text xml:space="preserve" text-anchor="middle" x="128.25" y="-1412.88" font-family="Helvetica,sans-Serif" font-size="10.00">Docker · cron</text>
 </g>
 <!-- o_plan -->

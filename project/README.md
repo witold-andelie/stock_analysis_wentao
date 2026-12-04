@@ -405,7 +405,8 @@ python -m driftrev.filing_text ingest --max-seconds 1800  # continue the resumab
 **Daily brief by email (optional):** after each daily run, `driftrev.mailer` emails the two-market brief in
 Chinese, only when that run's market reached a new session. Personal agents whose web tool refuses new URLs
 (ChatGPT's does) get the results pushed instead of fetching them. Secrets: `SMTP_USER` (sending account),
-`SMTP_PASSWORD` (its app password; Gmail: Google Account → Security → App passwords), `BRIEF_EMAIL_TO`
+`SMTP_PASSWORD` (its app password, 16 letters without spaces; Gmail needs 2-Step Verification and no longer
+lists app passwords in its menus: open https://myaccount.google.com/apppasswords directly), `BRIEF_EMAIL_TO`
 (comma-separated recipients). Addresses live only in the secrets, never in the repository.
 
 ## 10. Agent interface, notifications, broker and dashboard

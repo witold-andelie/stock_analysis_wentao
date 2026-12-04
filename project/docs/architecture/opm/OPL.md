@@ -12,7 +12,7 @@ Owner tags (fill colour in the diagrams):
 **[RES]** research: `models`, `simulate`, `analysis` ·
 **[SIG]** signalling: `signals`, `pipeline`, `artifacts` ·
 **[SRV]** serving: `api`, `mcp_server`, `service`, `security`, `agent_tools`, `dashboard/` ·
-**[OPS]** execution & ops: `broker`, `scheduler`, `scripts/`, Docker.
+**[OPS]** execution & ops: `broker`, `scheduler`, `mailer`, `scripts/`, Docker.
 Status tags: ✅ implemented · 🟡 implemented with a known limitation · ⬜ PLANNED.
 
 ---
@@ -276,7 +276,8 @@ in **Run Artifacts** that expire, and in one rolling **Snapshot Release Asset**.
   (secrets `SMTP_USER`, `SMTP_PASSWORD`, `BRIEF_EMAIL_TO`; recipients never enter the repository) and yields a
   **Brief Email** in Chinese after each daily run, only when that run's market reached a new session (compared with
   the brief still deployed on Pages). It replaces fetching for agents whose web tool refuses new URLs (ChatGPT,
-  2026-12-03). Without the secrets it is skipped. [OPS] ⬜ (code ✅; first email pending the SMTP secrets)
+  2026-12-03). Without the secrets it is skipped. The **Operator** can also invoke it by hand (`brief_email.yml`
+  resends the brief that is live on Pages; `dry_run` prints it instead). [OPS] ✅ (first email sent 2026-12-04)
   **Publishing Results** yields
   **Results Site** (GitHub Pages), **Job Summary** and a **Run Artifact** in state *retained* (30 days). [SIG/OPS] ✅
 - **Releasing Snapshot** (Sunday) replaces the single **Snapshot Release Asset** used by `--mode file`. [OPS] ✅
